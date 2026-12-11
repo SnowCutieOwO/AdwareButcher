@@ -50,6 +50,31 @@ pwsh -File scripts\publish.ps1 -Sign -PfxPath C:\keys\codesign.pfx -PfxPassword 
 签名证书需要自行从 CA 或 Azure Trusted Signing 获取；没有证书时只能生成不受信任的
 自签名，仅用于本地测试。完整说明见 [代码签名](docs/code-signing.md)。
 
+## 发布 GitHub Releases
+
+推荐用 tag 触发自动发布：
+
+```powershell
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+`.github/workflows/release.yml` 会在 tag 以 `v` 开头时：
+
+1. 构建并发布单文件主程序；
+2. 生成 `dist\AdwareButcher\AdwareButcher.exe` 和 `AdwareButcher-*.zip`；
+3. 上传 `AdwareButcher-dist` artifact；
+4. 自动创建对应 tag 的 GitHub Release，并附加 exe 和 zip。
+
+手动发布也可以：GitHub 仓库页 → **Releases** → **Draft a new release** →
+选择或新建 tag → 上传 `dist\AdwareButcher\AdwareButcher.exe`（或 zip）→ **Publish release**。
+
+注意：
+
+- tag 必须是 `v*`（例如 `v0.1.0`），否则不会触发发布工作流；
+- `workflow_dispatch` 只构建并上传 artifact，不创建 Release；
+- 没有代码签名证书时 exe 是未签名的，首次运行会有 SmartScreen 提示，这是预期行为。
+
 ## 清理器
 
 1. 点“扫描本机”，读取注册表、MSI、Store、服务、计划任务、固定磁盘上的便携程序，以及开始菜单/桌面快捷方式；
