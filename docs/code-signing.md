@@ -88,7 +88,7 @@ $cert = New-SelfSignedCertificate `
 $pwd = ConvertTo-SecureString 'test-only' -AsPlainText -Force
 Export-PfxCertificate -Cert $cert -FilePath "$env:TEMP\ab-test.pfx" -Password $pwd
 
-pwsh -File scripts\publish.ps1 -Sign `
+pwsh -File scripts\publish.ps1 -Sign -AllowUntrusted `
   -PfxPath "$env:TEMP\ab-test.pfx" -PfxPassword 'test-only'
 ```
 
@@ -156,3 +156,4 @@ Get-AuthenticodeSignature .\dist\scripts\publish.ps1 | Format-List Status, Signe
 - 不要在 CI 日志里打印 PFX Base64 或密码；
 - 不要用自签名证书冒充正式发布；
 - 不要用同一个证书同时给 feed 的 ECDSA 密钥和 exe 签名（职责分离）。
+

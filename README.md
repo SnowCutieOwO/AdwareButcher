@@ -29,7 +29,7 @@ pwsh -File scripts\publish.ps1
 
 产物：
 
-- `dist\AdwareButcher\AdwareButcher.exe`：**单文件主程序**，约 640 KB（641,819 字节）；
+- `dist\AdwareButcher\AdwareButcher.exe`：**单文件主程序**，约 642 KB（642,331 字节）；
 - `dist\cli\`：命令行工具（采集、导入、更新标签库时用）。
 
 主程序是“框架依赖的单文件”：只有一个 exe，但目标机需要安装 .NET 8 Desktop Runtime。
@@ -184,3 +184,4 @@ docs/                    发布流程、手动合并、导出字段文档
 
 见 [CONTRIBUTING.md](CONTRIBUTING.md)。安全问题见 [SECURITY.md](SECURITY.md)。
 仓库未附带 `LICENSE` 文件；如需开源发布，请先选择 MIT / Apache-2.0 等许可证。
+
