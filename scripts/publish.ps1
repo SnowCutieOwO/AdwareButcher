@@ -85,7 +85,8 @@ if ($Sign) {
 }
 
 if ($Zip) {
-    $zip = Join-Path $root ("dist\AdwareButcher-{0}.zip" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
-    Compress-Archive -Path $exe -DestinationPath $zip -Force
-    "压缩包：$zip（$((Get-Item $zip).Length) 字节）"
+    $zipPath = Join-Path $root ("dist\AdwareButcher-{0}.zip" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    Compress-Archive -Path $exe -DestinationPath $zipPath -Force
+    "压缩包：$zipPath（$((Get-Item $zipPath).Length) 字节）"
 }
+
