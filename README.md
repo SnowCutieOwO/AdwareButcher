@@ -36,6 +36,20 @@ pwsh -File scripts\publish.ps1
 当前环境无法联网下载运行时包，所以没有打包成自带运行时的 self-contained 版本；
 若目标机没有 .NET，请先安装运行时，或在有网络的机器上改用 self-contained 发布。
 
+### 代码签名
+
+发布版可以给 exe、CLI 和脚本副本做 Authenticode 签名：
+
+```powershell
+pwsh -File scripts\publish.ps1 -Sign -PfxPath C:\keys\codesign.pfx -PfxPassword '***'
+```
+
+需要在 GitHub Actions 里自动签名时，配置 `SIGNING_PFX_BASE64` 与
+`SIGNING_PFX_PASSWORD` 两个 secret，推送 `v*` 标签会触发 `.github/workflows/release.yml`。
+
+签名证书需要自行从 CA 或 Azure Trusted Signing 获取；没有证书时只能生成不受信任的
+自签名，仅用于本地测试。完整说明见 [代码签名](docs/code-signing.md)。
+
 ## 清理器
 
 1. 点“扫描本机”，读取注册表、MSI、Store、服务、计划任务、固定磁盘上的便携程序，以及开始菜单/桌面快捷方式；

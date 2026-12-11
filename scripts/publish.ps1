@@ -1,6 +1,16 @@
 param(
     [string]$Configuration = 'Release',
-    [switch]$Zip
+    [switch]$Zip,
+
+    # 代码签名（Authenticode）。不指定 -Sign 时保持原来的未签名发布。
+    [switch]$Sign,
+    [string]$PfxPath = $env:ADWAREBUTCHER_SIGN_PFX,
+    [string]$PfxPassword = $env:ADWAREBUTCHER_SIGN_PFX_PASSWORD,
+    [string]$Thumbprint = $env:ADWAREBUTCHER_SIGN_THUMBPRINT,
+    [string]$TimestampUrl = 'http://timestamp.digicert.com',
+
+    # 仅自签名测试：允许证书链不受信任。
+    [switch]$AllowUntrusted
 )
 
 $ErrorActionPreference = 'Stop'
@@ -43,6 +53,36 @@ $exe = Join-Path $dist 'AdwareButcher.exe'
 $files = Get-ChildItem $cliDist -File
 $total = ($files | Measure-Object Length -Sum).Sum
 "命令行目录：$cliDist（$($files.Count) 个文件，合计 $total 字节）"
+
+# 发布包内附带脚本副本，便于对脚本本身做签名；源码脚本不被修改。
+$scriptsDist = Join-Path $root 'dist\scripts'
+if (Test-Path -LiteralPath $scriptsDist) { Remove-Item $scriptsDist -Recurse -Force }
+New-Item -ItemType Directory -Force -Path $scriptsDist | Out-Null
+Get-ChildItem (Join-Path $root 'scripts') -File -Filter '*.ps1' |
+    Copy-Item -Destination $scriptsDist -Force
+"脚本目录：$scriptsDist"
+
+if ($Sign) {
+    if (-not $PfxPath -and -not $Thumbprint) {
+        throw '指定了 -Sign，但没有证书。请提供 -PfxPath/-PfxPassword，或 -Thumbprint，或设置 ADWAREBUTCHER_SIGN_PFX。'
+    }
+
+    $signScript = Join-Path $PSScriptRoot 'sign.ps1'
+    $signArgs = @{
+        Path         = @($dist, $cliDist, $scriptsDist)
+        TimestampUrl = $TimestampUrl
+    }
+    if ($AllowUntrusted) { $signArgs.AllowUntrusted = $true }
+    if ($Thumbprint) { $signArgs.Thumbprint = $Thumbprint }
+    if ($PfxPath) {
+        $signArgs.PfxPath = $PfxPath
+        $signArgs.PfxPassword = $PfxPassword
+    }
+
+    & $signScript @signArgs
+    if ($LASTEXITCODE -ne 0) { throw "代码签名失败（退出码 $LASTEXITCODE）。" }
+    "代码签名完成：主程序、CLI 与脚本副本。"
+}
 
 if ($Zip) {
     $zip = Join-Path $root ("dist\AdwareButcher-{0}.zip" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))

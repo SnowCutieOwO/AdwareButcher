@@ -1,0 +1,53 @@
+name: Release build
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish and sign
+        shell: pwsh
+        env:
+          SIGNING_PFX_BASE64: ${{ secrets.SIGNING_PFX_BASE64 }}
+          SIGNING_PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'adwarebutcher-codesign.pfx'
+          if ($env:SIGNING_PFX_BASE64) {
+            [System.IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGNING_PFX_BASE64))
+            pwsh -File scripts/publish.ps1 -Sign -PfxPath $pfx -PfxPassword $env:SIGNING_PFX_PASSWORD
+          }
+          else {
+            Write-Warning '未配置 SIGNING_PFX_BASE64，本次产物未做 Authenticode 签名。'
+            pwsh -File scripts/publish.ps1
+          }
+
+      - name: Show signature status
+        shell: pwsh
+        run: |
+          Get-ChildItem dist -Recurse -File -Include *.exe,*.dll,*.ps1 |
+            ForEach-Object {
+              $s = Get-AuthenticodeSignature -FilePath $_.FullName
+              '{0,-70} {1}' -f $_.FullName.Substring((Get-Location).Path.Length + 1), $s.Status
+            }
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AdwareButcher-dist
+          path: dist
+          if-no-files-found: error
