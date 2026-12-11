@@ -2,6 +2,8 @@ name: Build catalog feed
 
 on:
   push:
+    branches:
+      - main
     paths:
       - 'catalog/reports/**'
       - 'catalog/seed.db'
@@ -80,6 +82,7 @@ jobs:
 
   deploy:
     needs: build
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
