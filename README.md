@@ -12,7 +12,7 @@ Windows 桌面工具：扫描已安装软件、便携/绿化程序和快捷方�
 要求：Windows 10/11 x64，**.NET 8 SDK**（运行发布版需要 .NET 8 Desktop Runtime）。
 
 ```powershell
-git clone https://github.com/<你的账号>/AdwareButcher.git
+git clone https://github.com/SnowCutieOwO/AdwareButcher.git
 cd AdwareButcher
 dotnet build AdwareButcher.sln -c Release
 dotnet run --project src\AdwareButcher.App -c Release
