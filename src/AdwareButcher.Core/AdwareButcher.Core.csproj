@@ -7,8 +7,13 @@
     <LangVersion>12</LangVersion>
     <RootNamespace>AdwareButcher.Core</RootNamespace>
     <AssemblyName>AdwareButcher.Core</AssemblyName>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Update\catalog_public_key.pem" LogicalName="AdwareButcher.Core.Update.catalog_public_key.pem" />
+  </ItemGroup>
+
 </Project>
+

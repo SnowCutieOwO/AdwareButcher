@@ -109,16 +109,15 @@ public sealed class CatalogUpdater
             return new CatalogUpdateResult(false, "标签库校验失败：SHA-256 不匹配。", oldVersion);
 
         progress?.Report("正在校验签名…");
-        string? keyPath = FindPublicKey();
         if (!string.IsNullOrWhiteSpace(manifest.Signature))
         {
-            if (keyPath is null)
+            if (!TryLoadPublicKey(out string publicKeyPem))
             {
                 if (!_allowUnsigned)
                     return new CatalogUpdateResult(false,
-                        "未找到内置公钥 catalog_public_key.pem，无法验证签名。可显式使用 --allow-unsigned 仅校验哈希。", oldVersion);
+                        "未找到内置公钥，无法验证签名。可显式使用 --allow-unsigned 仅校验哈希。", oldVersion);
             }
-            else if (!VerifySignature(bytes, manifest.Signature, keyPath))
+            else if (!VerifySignature(bytes, manifest.Signature, publicKeyPem))
             {
                 return new CatalogUpdateResult(false, "标签库签名验证失败，已拒绝更新。", oldVersion);
             }
@@ -187,6 +186,42 @@ public sealed class CatalogUpdater
         }
     }
 
+    /// <summary>
+    /// Loads the catalog signing public key. An external file beside the app (or in the
+    /// catalog directory) wins so a key can be rotated without a rebuild; otherwise the
+    /// public key embedded in this assembly is used, keeping the app a single file.
+    /// </summary>
+    private static bool TryLoadPublicKey(out string pem)
+    {
+        string? path = FindPublicKey();
+        if (path is not null)
+        {
+            pem = File.ReadAllText(path);
+            return true;
+        }
+
+        pem = EmbeddedPublicKey.Value ?? "";
+        return pem.Length > 0;
+    }
+
+    private static readonly Lazy<string?> EmbeddedPublicKey = new(LoadEmbeddedPublicKey);
+
+    private static string? LoadEmbeddedPublicKey()
+    {
+        try
+        {
+            using Stream? stream = typeof(CatalogUpdater).Assembly
+                .GetManifestResourceStream("AdwareButcher.Core.Update.catalog_public_key.pem");
+            if (stream is null) return null;
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     private static string? FindPublicKey()
     {
         string[] candidates =
@@ -197,12 +232,12 @@ public sealed class CatalogUpdater
         return candidates.FirstOrDefault(File.Exists);
     }
 
-    private static bool VerifySignature(byte[] data, string signatureBase64, string keyPath)
+    private static bool VerifySignature(byte[] data, string signatureBase64, string publicKeyPem)
     {
         try
         {
             using var ecdsa = ECDsa.Create();
-            ecdsa.ImportFromPem(File.ReadAllText(keyPath));
+            ecdsa.ImportFromPem(publicKeyPem);
             byte[] signature = Convert.FromBase64String(signatureBase64);
             return ecdsa.VerifyData(data, signature, HashAlgorithmName.SHA256);
         }
