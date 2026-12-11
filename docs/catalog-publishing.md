@@ -130,6 +130,9 @@ AdwareButcher.Cli update
 ### 更新公钥
 
 换密钥后，记得把新的 `catalog_public_key.pem` 随客户端一起更新；旧客户端无法验证新签名。
+客户端优先读取 exe 同目录或 `%ProgramData%\AdwareButcher\catalog\catalog_public_key.pem`，
+找不到时使用编译进 `AdwareButcher.Core` 的内置公钥（`catalog/catalog_public_key.pem` 是它的副本，可安全提交）。
+因此普通发版只需替换内置公钥；临时换钥也可以直接放一个同名 PEM 到 exe 旁边。
 
 ---
 

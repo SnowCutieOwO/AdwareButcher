@@ -145,6 +145,8 @@ AdwareButcher.Cli update
 
 自动发布用 `.github/workflows/catalog.yml`：把报告提交到 `catalog/reports/`，
 配置 `CATALOG_SIGNING_KEY_PEM` secret，开启 Pages（Source 选 GitHub Actions）即可。
+签名公钥已嵌入程序（`src/AdwareButcher.Core/Update/catalog_public_key.pem`），
+v0.1.1 起默认可以直接更新已签名 feed，不需要 `--allow-unsigned`。
 完整步骤、手传方式、签名与回滚见 [docs/catalog-publishing.md](docs/catalog-publishing.md)。
 
 ## CLI
