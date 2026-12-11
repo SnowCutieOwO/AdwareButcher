@@ -1,0 +1,120 @@
+<UserControl x:Class="AdwareButcher.App.Views.CleanerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </UserControl.Resources>
+
+    <Grid Margin="18,14,18,12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border Background="{StaticResource CardBg}" BorderBrush="{StaticResource Border}"
+                BorderThickness="1" CornerRadius="8" Padding="12,10">
+            <WrapPanel>
+                <Button Content="扫描本机" Command="{Binding ScanCommand}" Style="{StaticResource PrimaryButton}" />
+                <Button Content="更新标签库" Command="{Binding UpdateCommand}" />
+                <Button Content="取消" Command="{Binding CancelCommand}" IsEnabled="{Binding IsBusy}" />
+                <Rectangle Width="1" Height="24" Fill="{StaticResource Border}" Margin="4,0,12,0" />
+                <CheckBox Content="展示全部" IsChecked="{Binding ShowAll}"
+                          ToolTip="勾选后标签列显示：建议卸载等级 · 所属厂商 · 来源路径 · 软件类型" />
+                <CheckBox Content="显示系统组件" IsChecked="{Binding ShowSystem}" />
+                <CheckBox Content="预演模式" IsChecked="{Binding DryRun}"
+                          ToolTip="预演只列出将要执行的卸载/删除计划，不会改动系统" />
+                <TextBox Width="200" Margin="0,0,8,0" VerticalAlignment="Center"
+                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="按名称、厂商、路径、标签搜索" />
+                <Button Content="全选" Command="{Binding SelectAllCommand}" />
+                <Button Content="取消全选" Command="{Binding ClearSelectionCommand}" />
+                <Button Content="添加标签" Command="{Binding TagCommand}" />
+                <Button Content="卸载所选" Command="{Binding UninstallCommand}" Style="{StaticResource DangerButton}" />
+            </WrapPanel>
+        </Border>
+
+        <ProgressBar Grid.Row="1" Height="3" Margin="0,8,0,2" IsIndeterminate="True"
+                     Foreground="{StaticResource Accent}" Background="Transparent"
+                     Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+
+        <Border Grid.Row="2" Background="{StaticResource CardBg}" BorderBrush="{StaticResource Border}"
+                BorderThickness="1" CornerRadius="8" Margin="0,8,0,0" ClipToBounds="True">
+            <DataGrid ItemsSource="{Binding RowsView}" x:Name="Grid"
+                      PreviewMouseRightButtonDown="Grid_PreviewMouseRightButtonDown"
+                      ContextMenuOpening="Grid_ContextMenuOpening">
+                <DataGrid.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="尝试卸载" Click="UninstallRow_Click" />
+                        <MenuItem Header="定位位置" Click="LocateRow_Click" />
+                    </ContextMenu>
+                </DataGrid.ContextMenu>
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Width="40">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}"
+                                          HorizontalAlignment="Center" Margin="0" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn x:Name="TagColumn" Header="标签" Width="150">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border ClipToBounds="True">
+                                    <ItemsControl ItemsSource="{Binding Tags}" VerticalAlignment="Center"
+                                                  ItemTemplate="{StaticResource TagPillTemplate}"
+                                                  ToolTip="标签顺序：建议卸载等级 · 所属厂商 · 来源路径 · 软件类型">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="名称" Width="240">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding MatchedNameDisplay}" FontSize="11" Foreground="{StaticResource Muted}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTextColumn Header="版本" Binding="{Binding Version}" Width="95" />
+                    <DataGridTextColumn Header="来源" Binding="{Binding SourceText}" Width="70" />
+                    <DataGridTextColumn Header="分数" Binding="{Binding ScoreText}" Width="55" />
+                    <DataGridTemplateColumn Header="状态" Width="80">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Status}" Foreground="{Binding StatusBrush}"
+                                           FontWeight="SemiBold" VerticalAlignment="Center"
+                                           ToolTip="{Binding StatusDetail}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+
+        <Grid Grid.Row="3" Margin="2,10,2,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{Binding SummaryText}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{StaticResource Muted}"
+                       Text="{Binding CleanerHint}" TextTrimming="CharacterEllipsis" MaxWidth="620"
+                       ToolTip="{Binding CleanerHint}" />
+        </Grid>
+    </Grid>
+</UserControl>

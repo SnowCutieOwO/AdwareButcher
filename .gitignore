@@ -1,0 +1,45 @@
+# Build output
+bin/
+obj/
+dist/
+TestResults/
+
+# Local IDE / SDK caches
+.vs/
+.vscode/
+*.user
+*.suo
+.dotnet/
+.nuget/
+.appdata/
+
+# Local scan / test data
+.database/
+.demo/
+.uidata/
+.testdata/
+.updatetest/
+.admintest/
+.portabletest/
+.selftest/
+.sftest*/
+kwtest/
+
+# Generated feed and master database (rebuild with scripts/build-feed.ps1)
+feed/
+catalog/master.db
+catalog/*.previous.db
+*.db-wal
+*.db-shm
+
+# Secrets
+catalog-private.pem
+*-private.pem
+*.pfx
+*.key
+
+# Collector exports
+exports/
+
+# Logs
+*.log

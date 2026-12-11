@@ -1,0 +1,89 @@
+name: Build catalog feed
+
+on:
+  push:
+    paths:
+      - 'catalog/reports/**'
+      - 'catalog/seed.db'
+      - '.github/workflows/catalog.yml'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '标签库版本（留空则用当前时间 yyyy.MM.dd.HHmm）'
+        required: false
+        default: ''
+      notes:
+        description: '发布说明'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Merge reports and build signed feed
+        shell: pwsh
+        env:
+          CATALOG_SIGNING_KEY_PEM: ${{ secrets.CATALOG_SIGNING_KEY_PEM }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_NOTES: ${{ inputs.notes }}
+        run: |
+          $version = $env:INPUT_VERSION
+          if (-not $version) { $version = Get-Date -Format 'yyyy.MM.dd.HHmm' }
+          $notes = $env:INPUT_NOTES
+
+          $buildArgs = @('-File', 'scripts/build-feed.ps1', '-Version', $version)
+          if ($notes) { $buildArgs += @('-Notes', $notes) }
+
+          if ($env:CATALOG_SIGNING_KEY_PEM) {
+            $keyPath = Join-Path $env:RUNNER_TEMP 'catalog-key.pem'
+            [System.IO.File]::WriteAllText($keyPath, $env:CATALOG_SIGNING_KEY_PEM)
+            $buildArgs += @('-Key', $keyPath)
+            Write-Host '使用仓库 secret CATALOG_SIGNING_KEY_PEM 签名。'
+          } else {
+            Write-Host '未配置 CATALOG_SIGNING_KEY_PEM，本次生成未签名 feed。'
+          }
+
+          pwsh @buildArgs
+
+      - name: Upload feed artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: feed
+
+      - name: Upload master database
+        uses: actions/upload-artifact@v4
+        with:
+          name: catalog-master
+          path: catalog/master.db
+
+      - name: Write feed URL to summary
+        shell: pwsh
+        run: |
+          $url = "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/manifest.json"
+          "标签库清单地址（Pages 部署完成后）：$url" >> $env:GITHUB_STEP_SUMMARY
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
