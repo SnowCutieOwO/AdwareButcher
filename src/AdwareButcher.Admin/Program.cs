@@ -64,7 +64,8 @@ internal static class Program
               --master <文件>         主库路径（默认 .\catalog\master.db）
               --seed <文件>           以该种子库为基底重建；不传则沿用现有主库
               --out <目录>            发布目录（默认 .\feed）
-              --version <版本>        标签库版本（默认当前时间 yyyy.MM.dd.HHmm）
+              --version <版本>        标签库版本（默认自动 yyyy.MM.dd.N，N 为当日第几次构建）
+              --version-counter <文件> 自动版本计数文件（默认 .\catalog\version-counter.json）
               --key <私钥.pem>        ECDSA P-256 私钥，用于签名 manifest
               --key-id <名称>         签名密钥标识（默认 main）
               --base-url <URL>        catalog.db 的发布前缀；不传则清单里写相对路径 catalog.db
@@ -88,7 +89,14 @@ internal static class Program
         string reportsDir = Path.GetFullPath(options.Get("--reports", Path.Combine(Environment.CurrentDirectory, "reports")));
         string masterPath = Path.GetFullPath(options.Get("--master", Path.Combine(Environment.CurrentDirectory, "catalog", "master.db")));
         string outDir = Path.GetFullPath(options.Get("--out", Path.Combine(Environment.CurrentDirectory, "feed")));
-        string version = options.Get("--version", DateTime.Now.ToString("yyyy.MM.dd.HHmm"));
+        string explicitVersion = options.Get("--version", "");
+        string counterPath = Path.GetFullPath(options.Get("--version-counter",
+            Path.Combine(Environment.CurrentDirectory, "catalog", "version-counter.json")));
+        bool autoVersion = string.IsNullOrWhiteSpace(explicitVersion);
+        int versionSequence = 0;
+        string version = autoVersion
+            ? NextCatalogVersion(counterPath, out versionSequence)
+            : explicitVersion;
         string? seedPath = options.OptionalPath("--seed");
         string? keyPath = options.OptionalPath("--key");
         string keyId = options.Get("--key-id", "main");
@@ -104,6 +112,8 @@ internal static class Program
             .ToArray();
         if (reports.Length == 0)
             Console.WriteLine($"提示：报告目录里没有 *.json，将只构建空白/种子标签库：{reportsDir}");
+
+        Console.WriteLine($"版本：{version}{(autoVersion ? "（自动）" : "")}");
 
         string tempRoot = Path.Combine(Path.GetTempPath(), "adwarebutcher-admin", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempRoot);
@@ -219,12 +229,75 @@ internal static class Program
             Console.WriteLine();
             Console.WriteLine("下一步：把 feed 目录里的 catalog.db 与 manifest.json 一起上传到同一个 URL 目录；");
             Console.WriteLine("客户端执行  AdwareButcher.Cli feed <manifest 的 URL>  然后  update  即可。");
+
+            if (autoVersion)
+                WriteVersionCounter(counterPath, versionSequence);
             return 0;
         }
         finally
         {
             try { Directory.Delete(tempRoot, recursive: true); } catch { /* best effort */ }
         }
+    }
+
+    /// <summary>
+    /// Automatic version: yyyy.MM.dd.N, where N is the number of catalog builds
+    /// already made today. The counter is persisted so repeated builds on the same
+    /// day do not reuse a version. An explicit --version bypasses this entirely.
+    /// </summary>
+    private static string NextCatalogVersion(string counterPath, out int sequence)
+    {
+        DateTime today = DateTime.Now;
+        string date = today.ToString("yyyy-MM-dd");
+        sequence = 1;
+
+        try
+        {
+            if (File.Exists(counterPath))
+            {
+                var previous = JsonSerializer.Deserialize<VersionCounter>(
+                    File.ReadAllText(counterPath), JsonUtil.Compact);
+                if (previous is not null &&
+                    string.Equals(previous.Date, date, StringComparison.Ordinal) &&
+                    previous.Count >= 0)
+                {
+                    sequence = previous.Count + 1;
+                }
+            }
+        }
+        catch
+        {
+            // A malformed counter must not block a build; start the day at 1.
+            sequence = 1;
+        }
+
+        return $"{today:yyyy.MM.dd}.{sequence}";
+    }
+
+    private static void WriteVersionCounter(string counterPath, int sequence)
+    {
+        try
+        {
+            string? dir = Path.GetDirectoryName(counterPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            var counter = new VersionCounter
+            {
+                Date = DateTime.Now.ToString("yyyy-MM-dd"),
+                Count = sequence,
+            };
+            File.WriteAllText(counterPath,
+                JsonSerializer.Serialize(counter, JsonUtil.Indented), new UTF8Encoding(false));
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"警告：版本计数写入失败：{ex.Message}");
+        }
+    }
+
+    private sealed class VersionCounter
+    {
+        public string Date { get; set; } = "";
+        public int Count { get; set; }
     }
 
     private static int Init(Options options)

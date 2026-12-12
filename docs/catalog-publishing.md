@@ -59,13 +59,21 @@ $ec = [System.Security.Cryptography.ECDsa]::Create(
 2. 运行：
 
 ```powershell
-pwsh -File scripts\build-feed.ps1 -Version 2026.12.31.1
+pwsh -File scripts\build-feed.ps1
 ```
+
+不指定 `-Version` 时自动生成 `yyyy.MM.dd.N`，N 是当天第几次构建（计数保存在 `catalog\version-counter.json`）。
 
 带签名：
 
 ```powershell
-pwsh -File scripts\build-feed.ps1 -Version 2026.12.31.1 -Key C:\keys\catalog-private.pem
+pwsh -File scripts\build-feed.ps1 -Key C:\keys\catalog-private.pem
+```
+
+需要固定版本号时：
+
+```powershell
+pwsh -File scripts\build-feed.ps1 -Version 2026.12.31.1
 ```
 
 产物：
@@ -82,7 +90,8 @@ pwsh -File scripts\build-feed.ps1 -Version 2026.12.31.1 -Key C:\keys\catalog-pri
 - 只接受 `label` 为 `rogue/unwanted/pua/adware/malware/流氓/恶意/推广/捆绑`、`tags` 含这些词，或 `severity >= 4` 的条目；
 - 其余记为“跳过”，不会进库；
 - 同一软件按规范化名称合并，重复报告/重复指纹自动忽略；
-- 每次合并都会把版本写成 `--version` 的值，建议用 `yyyy.MM.dd.N`。
+- 不传 `--version` 时按 `yyyy.MM.dd.N` 自动递增（N 为当日第几次构建）；显式传 `--version` 则原样使用，且不更新计数器。
+- CI 构建会自动把 `catalog\version-counter.json` 提交回 `main`，所以同一天多次发布不会重号。
 
 验证产物：
 

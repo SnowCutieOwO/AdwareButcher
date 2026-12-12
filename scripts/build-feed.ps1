@@ -1,6 +1,7 @@
 # Builds the publishable catalog feed from reviewed collector reports.
 #
 #   pwsh -File scripts\build-feed.ps1
+#       不指定 -Version 时自动生成 yyyy.MM.dd.N（N 为当日第几次构建）
 #   pwsh -File scripts\build-feed.ps1 -Version 2026.12.31.1 -Key C:\keys\catalog.pem
 #
 # Outputs:
@@ -16,6 +17,7 @@ param(
     [string]$Master = 'catalog\master.db',
     [string]$Out = 'feed',
     [string]$Version = '',
+    [string]$VersionCounter = 'catalog\version-counter.json',
     [string]$Key = '',
     [string]$KeyId = 'main',
     [string]$BaseUrl = '',
@@ -40,8 +42,6 @@ function Resolve-RepoPath([string]$path) {
     return [System.IO.Path]::GetFullPath((Join-Path $root $path))
 }
 
-if (-not $Version) { $Version = Get-Date -Format 'yyyy.MM.dd.HHmm' }
-
 $project = Join-Path $root 'src\AdwareButcher.Admin\AdwareButcher.Admin.csproj'
 $arguments = @(
     'run', '--project', $project, '-c', 'Release', '--',
@@ -50,8 +50,10 @@ $arguments = @(
     '--seed', (Resolve-RepoPath $Seed),
     '--master', (Resolve-RepoPath $Master),
     '--out', (Resolve-RepoPath $Out),
-    '--version', $Version
+    '--version-counter', (Resolve-RepoPath $VersionCounter)
 )
+
+if ($Version) { $arguments += @('--version', $Version) }
 
 if ($Key) { $arguments += @('--key', (Resolve-RepoPath $Key), '--key-id', $KeyId) }
 if ($BaseUrl) { $arguments += @('--base-url', $BaseUrl) }

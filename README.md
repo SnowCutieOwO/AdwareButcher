@@ -127,8 +127,10 @@ git push origin v0.1.0
 ## 合并与发布标签库
 
 ```powershell
-pwsh -File scripts\build-feed.ps1 -Version 2026.12.31.1
+pwsh -File scripts\build-feed.ps1
 ```
+
+不指定 `-Version` 时自动使用 `yyyy.MM.dd.N`（N 为当天第几次构建，计数在 `catalog\version-counter.json`）；需要固定版本时再加 `-Version 2026.12.31.1`。
 
 产物：
 
