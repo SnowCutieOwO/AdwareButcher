@@ -722,7 +722,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
             feed = InputDialog.Prompt(Application.Current.MainWindow, "标签库更新源",
                 "请输入 manifest.json 的 HTTPS 地址。更新包必须通过 SHA-256 校验，且建议附带 ECDSA 签名。",
-                "https://");
+                CatalogUpdater.DefaultFeedUrl);
             if (string.IsNullOrWhiteSpace(feed)) return;
             if (!Uri.TryCreate(feed, UriKind.Absolute, out var uri)
                 || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))

@@ -138,17 +138,27 @@ pwsh -File scripts\build-feed.ps1
 - `feed\catalog.db`、`feed\manifest.json`：上传到同一个 URL 目录即可
 - `feed\build.json`：本次合并的审计摘要
 
-客户端设置并更新：
+客户端更新：
+
+- 界面点“更新标签库”，默认填入官方源
+  `https://snowcutieowo.github.io/AdwareButcher/manifest.json`，直接确认即可；
+- 命令行未配置更新源时，`update` 也使用该默认源：
+
+```powershell
+AdwareButcher.Cli update
+```
+
+换源：
 
 ```powershell
 AdwareButcher.Cli feed https://example.com/adwarebutcher/manifest.json
-AdwareButcher.Cli update
 ```
 
 自动发布用 `.github/workflows/catalog.yml`：把报告提交到 `catalog/reports/`，
 配置 `CATALOG_SIGNING_KEY_PEM` secret，开启 Pages（Source 选 GitHub Actions）即可。
 签名公钥已嵌入程序（`src/AdwareButcher.Core/Update/catalog_public_key.pem`），
-v0.1.1 起默认可以直接更新已签名 feed，不需要 `--allow-unsigned`。
+v0.1.1 起可以直接更新已签名 feed，不需要 `--allow-unsigned`；
+v0.1.2 起内置官方 feed 默认地址，第一次点“更新标签库”无需手填。
 完整步骤、手传方式、签名与回滚见 [docs/catalog-publishing.md](docs/catalog-publishing.md)。
 
 ## CLI

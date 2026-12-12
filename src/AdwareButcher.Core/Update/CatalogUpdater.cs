@@ -34,6 +34,12 @@ public sealed record CatalogUpdateResult(
 /// </summary>
 public sealed class CatalogUpdater
 {
+    /// <summary>
+    /// Official feed published from the GitHub Pages build of this repository.
+    /// The UI only uses this as the initial value; users can still override it.
+    /// </summary>
+    public const string DefaultFeedUrl = "https://snowcutieowo.github.io/AdwareButcher/manifest.json";
+
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(90) };
 
     private readonly bool _allowUnsigned;

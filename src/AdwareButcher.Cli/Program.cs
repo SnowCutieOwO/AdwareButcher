@@ -158,7 +158,8 @@ internal static class Program
         Console.WriteLine($"本机记录：{AppPaths.LocalDatabase}");
 
         using var local = new LocalDatabase();
-        Console.WriteLine($"更新源：{local.GetTag("catalog.feed_url") ?? "(未配置)"}");
+        string? savedFeed = local.GetTag("catalog.feed_url");
+        Console.WriteLine($"更新源：{savedFeed ?? CatalogUpdater.DefaultFeedUrl}{(savedFeed is null ? "（默认）" : "")}");
         return 0;
     }
 
@@ -187,8 +188,8 @@ internal static class Program
         manifestUrl ??= local.GetTag("catalog.feed_url");
         if (string.IsNullOrWhiteSpace(manifestUrl))
         {
-            Console.Error.WriteLine("未配置更新源。先运行：AdwareButcher.Cli feed https://example.com/adwarebutcher/manifest.json");
-            return 1;
+            manifestUrl = CatalogUpdater.DefaultFeedUrl;
+            Console.WriteLine($"未配置更新源，使用默认源：{manifestUrl}");
         }
 
         var progress = new Progress<string>(Console.WriteLine);
