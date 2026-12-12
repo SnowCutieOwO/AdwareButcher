@@ -156,6 +156,8 @@ AdwareButcher.Cli feed https://example.com/adwarebutcher/manifest.json
 
 自动发布用 `.github/workflows/catalog.yml`：把报告提交到 `catalog/reports/`，
 配置 `CATALOG_SIGNING_KEY_PEM` secret，开启 Pages（Source 选 GitHub Actions）即可。
+工作流会继承上一轮成功的 `catalog-master` artifact，避免每次从种子库重建；
+修复历史库时可在 Run workflow 里填 `master_run_id` 指定继承某次构建。
 签名公钥已嵌入程序（`src/AdwareButcher.Core/Update/catalog_public_key.pem`），
 v0.1.1 起可以直接更新已签名 feed，不需要 `--allow-unsigned`；
 v0.1.2 起内置官方 feed 默认地址，第一次点“更新标签库”无需手填。

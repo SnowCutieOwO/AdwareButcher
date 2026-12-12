@@ -38,7 +38,7 @@ v0.1.2 起客户端内置了官方源：界面“更新标签库”会默认填�
 dotnet run --project src\AdwareButcher.Admin -- init --out catalog\seed.db --force
 ```
 
-种子库只是“空白表结构 + 初始版本”。每次合并默认从它开始重建，因此结果是可复现的；不要手工改 `seed.db`，要加规则就加报告。
+种子库只是“空白表结构 + 初始版本”。合并默认从现有的 `catalog\master.db` 继续追加；只有 master 不存在，或显式加 `-RebuildFromSeed` 时，才从种子库重建。不要手工改 `seed.db`，要加规则就加报告。
 
 ### 2. 签名密钥（建议）
 
@@ -67,6 +67,8 @@ pwsh -File scripts\build-feed.ps1
 ```
 
 不指定 `-Version` 时自动生成 `yyyy.MM.dd.N`，N 是当天第几次构建（计数保存在 `catalog\version-counter.json`）。
+
+默认会读取已有的 `catalog\master.db` 继续合并；如果要从空白种子库完全重建，加 `-RebuildFromSeed`。
 
 带签名：
 
@@ -121,7 +123,9 @@ dotnet run --project src\AdwareButcher.Admin -- verify --manifest feed\manifest.
 
 - 把审核后的报告提交到 `catalog/reports/` 并 push；
 - 或 Actions 页面手动 **Run workflow**，可填版本号和发布说明；
-- 工作流会构建、签名、上传 `feed` 到 Pages，并把 `catalog/master.db` 作为 artifact 保留。
+- 构建前会从最近一次成功的 catalog run 下载 `catalog-master` artifact，作为本次的 master 继续合并；
+- 工作流会构建、签名、上传 `feed` 到 Pages，并把更新后的 `catalog/master.db` 作为新 artifact 保留；
+- 历史库损坏或需要从旧 master 修复时，手动运行并填 `master_run_id`（例如旧构建的 run id），即可指定继承哪一轮的 master。
 
 发布后的清单地址：
 
@@ -183,4 +187,4 @@ AdwareButcher.Cli update
 - 报告只含元数据，但仍建议审核时删掉与规则无关的机器信息。
 - 报告进 Git 后可审计“某条规则是谁、什么时候加的”。
 - 回滚：重新发布旧版本号或旧 `catalog.db` 即可；客户端发现版本号不同就会替换（相同则跳过）。
-- 不要直接改 `master.db`：下次 `--seed` 重建会覆盖；要永久保留的规则请落到报告或种子库。
+- 不要手工改 `master.db`：下一次构建会把它当基底继续合并；要永久保留的规则请落到报告，或同时更新种子库。

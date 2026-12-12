@@ -22,7 +22,8 @@ param(
     [string]$KeyId = 'main',
     [string]$BaseUrl = '',
     [string]$Notes = '',
-    [switch]$IncludeUnreviewed
+    [switch]$IncludeUnreviewed,
+    [switch]$RebuildFromSeed
 )
 
 $ErrorActionPreference = 'Stop'
@@ -43,15 +44,22 @@ function Resolve-RepoPath([string]$path) {
 }
 
 $project = Join-Path $root 'src\AdwareButcher.Admin\AdwareButcher.Admin.csproj'
+$masterPath = Resolve-RepoPath $Master
 $arguments = @(
     'run', '--project', $project, '-c', 'Release', '--',
     'build',
     '--reports', (Resolve-RepoPath $Reports),
-    '--seed', (Resolve-RepoPath $Seed),
-    '--master', (Resolve-RepoPath $Master),
+    '--master', $masterPath,
     '--out', (Resolve-RepoPath $Out),
     '--version-counter', (Resolve-RepoPath $VersionCounter)
 )
+
+if ($RebuildFromSeed -or -not (Test-Path $masterPath)) {
+    $arguments += @('--seed', (Resolve-RepoPath $Seed))
+    Write-Host "基底：种子库 $(Resolve-RepoPath $Seed)"
+} else {
+    Write-Host "基底：现有主库 $masterPath"
+}
 
 if ($Version) { $arguments += @('--version', $Version) }
 
