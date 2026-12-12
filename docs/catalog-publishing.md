@@ -22,6 +22,10 @@ AdwareButcher.Admin build
 
 日常只有两步：**收集报告并审核**、**跑一次合并**。发布可以交给 GitHub Actions，也可以手工上传。
 
+v0.1.2 起客户端内置了官方源：界面“更新标签库”会默认填入
+`https://snowcutieowo.github.io/AdwareButcher/manifest.json`；CLI 未配置时 `update` 也用它。
+自建源仍可用 `AdwareButcher.Cli feed <manifest URL>` 覆盖。
+
 ---
 
 ## 一、一次性准备
