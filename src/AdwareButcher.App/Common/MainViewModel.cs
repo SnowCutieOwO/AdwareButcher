@@ -41,6 +41,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private bool _onlyRisk;
     private bool _showSystem;
     private bool _dryRun = true;
+    private bool _startupUpdateStarted;
     private string _searchText = "";
     private string _statusText = "就绪。点击“扫描本机”开始。";
     private string _progressText = "";
@@ -701,6 +702,61 @@ public sealed class MainViewModel : INotifyPropertyChanged
         catch (Exception ex)
         {
             MessageBox.Show(ex.Message, "保存标签失败", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    /// <summary>
+    /// Runs once when the main window is first shown. It quietly refreshes the catalog
+    /// from the default feed so a fresh install does not require a manual click; failures
+    /// stay in the status bar instead of interrupting the user with a dialog.
+    /// </summary>
+    public async Task RunStartupTasksAsync()
+    {
+        if (_startupUpdateStarted) return;
+        _startupUpdateStarted = true;
+
+        string feed;
+        try
+        {
+            using var db = new LocalDatabase();
+            feed = db.GetTag("catalog.feed_url") ?? "";
+        }
+        catch
+        {
+            feed = "";
+        }
+        if (string.IsNullOrWhiteSpace(feed)) feed = CatalogUpdater.DefaultFeedUrl;
+
+        try
+        {
+            IsBusy = true;
+            StatusText = "正在自动检查标签库更新…";
+            var progress = new Progress<string>(m => StatusText = m);
+            var result = await new CatalogUpdater().UpdateAsync(feed, progress, CancellationToken.None);
+            StatusText = result.Updated
+                ? "标签库已自动更新：" + result.Message
+                : result.Message;
+
+            if (result.Updated)
+            {
+                try
+                {
+                    using var db = new LocalDatabase();
+                    db.SaveTag("catalog.feed_url", feed);
+                }
+                catch
+                {
+                    // The downloaded catalog is already installed; the setting is only a hint.
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusText = "自动更新标签库失败：" + ex.Message + "（仍可使用本地标签库）";
+        }
+        finally
+        {
+            IsBusy = false;
         }
     }
 

@@ -207,11 +207,14 @@ public static class CatalogImporter
         if (!item.TryGetProperty(name, out var value)) return "";
         return value.ValueKind switch
         {
-            JsonValueKind.String => value.GetString() ?? "",
+            JsonValueKind.String => CleanText(value.GetString()),
             JsonValueKind.Number => value.ToString(),
             _ => "",
         };
     }
+
+    private static string CleanText(string? value) =>
+        (value ?? "").Replace("\0", "").Trim();
 
     private static int? GetInt(JsonElement item, string name)
     {

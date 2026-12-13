@@ -144,6 +144,9 @@ public sealed class ItemRow : INotifyPropertyChanged
 
     public int Severity => Item.Match.Severity;
 
+    /// <summary>Short numeric severity for the sortable column (0/unknown shows a dash).</summary>
+    public string SeverityLevelText => Severity <= 0 ? "-" : Severity.ToString();
+
     public string SeverityText => Item.Match.Decision switch
     {
         MatchDecision.Suggest => "建议卸载 · " + SeverityName(Severity),

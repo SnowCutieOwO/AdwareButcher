@@ -154,7 +154,10 @@ public static class TextNormalizer
     public static string? CleanString(string? value, int maxLength = 512)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
-        string s = value.Trim();
+        // Registry values from some installers are padded with NUL characters. They are
+        // invisible in the UI but would be stored in the catalog and poison later matches.
+        string s = value.Replace("\0", "").Trim();
+        if (s.Length == 0) return null;
         return s.Length <= maxLength ? s : s[..maxLength];
     }
 

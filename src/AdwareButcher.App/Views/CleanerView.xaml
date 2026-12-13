@@ -90,6 +90,8 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
+                    <DataGridTextColumn Header="等级" Binding="{Binding SeverityLevelText}"
+                                        SortMemberPath="Severity" Width="52" />
                     <DataGridTextColumn Header="版本" Binding="{Binding Version}" Width="95" />
                     <DataGridTextColumn Header="来源" Binding="{Binding SourceText}" Width="70" />
                     <DataGridTextColumn Header="分数" Binding="{Binding ScoreText}" Width="55" />

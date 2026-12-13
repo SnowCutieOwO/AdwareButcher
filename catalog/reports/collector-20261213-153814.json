@@ -1,0 +1,52 @@
+{
+  "exportedAt": "2026-12-13T15:38:14.4307934+08:00",
+  "host": "HR-20240427KARD",
+  "catalogVersion": "2026.12.10.1",
+  "count": 2,
+  "items": [
+    {
+      "name": "HoverZoom",
+      "version": "1.1026.1035.1127",
+      "publisher": "天津星聚时代科技有限公司",
+      "source": "注册表",
+      "installPath": "C:\\Program Files (x86)\\HoverZoom",
+      "installPathPattern": "C:\\Program Files (x86)\\HoverZoom",
+      "mainExe": "C:\\Program Files (x86)\\HoverZoom\\hover_zoom.exe",
+      "portable": false,
+      "matched": "",
+      "severity": 4,
+      "score": 0,
+      "decision": "None",
+      "label": "rogue",
+      "collectorVerdict": "未知",
+      "uninstallString": "C:\\Program Files (x86)\\HoverZoom\\uninstall.exe",
+      "certThumbprint": "b3442aea5886628327923450f2cf9bea0cb53c5a",
+      "certSubject": "CN=天津星聚时代科技有限公司, O=天津星聚时代科技有限公司, S=天津市, C=CN, SERIALNUMBER=91120104MAD2WA688E, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.1=南开区, OID.1.3.6.1.4.1.311.60.2.1.2=天津市, OID.1.3.6.1.4.1.311.60.2.1.3=CN",
+      "signed": true,
+      "signatureStatus": "Valid",
+      "tags": ["捆绑软件"]
+    },
+    {
+      "name": "TrashRecover\u0000\u0000\u0000\u0000",
+      "version": "10.1026.1160.1110\u0000\u0000\u0000\u0000",
+      "publisher": "天津星聚时代科技有限公司\u0000\u0000\u0000\u0000",
+      "source": "注册表",
+      "installPath": "C:\\Users\\Administrator\\AppData\\Roaming\\TrashRecover",
+      "installPathPattern": "C:\\Users\\*\\AppData\\Roaming\\TrashRecover",
+      "mainExe": "C:\\Users\\Administrator\\AppData\\Roaming\\TrashRecover\\trashrecover_service.exe",
+      "portable": false,
+      "matched": "",
+      "severity": 4,
+      "score": 0,
+      "decision": "None",
+      "label": "rogue",
+      "collectorVerdict": "未知",
+      "uninstallString": "C:\\Users\\Administrator\\AppData\\Roaming\\TrashRecover\\uninstall.exe\u0000\u0000\u0000\u0000",
+      "certThumbprint": "b3442aea5886628327923450f2cf9bea0cb53c5a",
+      "certSubject": "CN=天津星聚时代科技有限公司, O=天津星聚时代科技有限公司, S=天津市, C=CN, SERIALNUMBER=91120104MAD2WA688E, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.1=南开区, OID.1.3.6.1.4.1.311.60.2.1.2=天津市, OID.1.3.6.1.4.1.311.60.2.1.3=CN",
+      "signed": true,
+      "signatureStatus": "Valid",
+      "tags": ["捆绑软件"]
+    }
+  ]
+}
