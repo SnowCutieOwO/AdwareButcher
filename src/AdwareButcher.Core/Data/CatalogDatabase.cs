@@ -63,9 +63,18 @@ public sealed class CatalogDatabase : IDisposable
         if (!string.IsNullOrEmpty(existing))
         {
             _db.Execute("""
-                UPDATE software SET severity = MAX(severity, @sev), last_seen = @now, updated_at = @now
+                UPDATE software SET
+                    canonical_name = CASE
+                        WHEN instr(canonical_name, char(0)) > 0 THEN @name
+                        ELSE canonical_name
+                    END,
+                    severity = MAX(severity, @sev),
+                    last_seen = @now,
+                    updated_at = @now
                 WHERE id = @id
-                """, ("@sev", Math.Clamp(severity, 1, 5)), ("@now", now), ("@id", existing));
+                """,
+                ("@name", canonicalName.Trim()), ("@sev", Math.Clamp(severity, 1, 5)),
+                ("@now", now), ("@id", existing));
             return existing;
         }
 
