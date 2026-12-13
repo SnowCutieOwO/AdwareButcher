@@ -1,0 +1,48 @@
+{
+  "exportedAt": "2026-12-13T13:33:32.8494731+08:00",
+  "host": "DESKTOP-JE921QE",
+  "catalogVersion": "2026.12.12.5",
+  "count": 2,
+  "items": [
+    {
+      "name": "疾风软件市场",
+      "version": "1.2926.1220.804",
+      "publisher": "未知厂商",
+      "source": "注册表",
+      "installPath": "D:\\NStore",
+      "installPathPattern": "D:\\NStore",
+      "mainExe": "D:\\NStore\\Ghall.exe",
+      "portable": false,
+      "matched": "疾风软件市场",
+      "severity": 4,
+      "score": 92,
+      "decision": "Suggest",
+      "label": "rogue",
+      "collectorVerdict": "未知",
+      "uninstallString": "D:\\NStore\\uninst.exe",
+      "signed": false,
+      "signatureStatus": "Missing",
+      "tags": ["软件商城","流氓软件"]
+    },
+    {
+      "name": "DataVault\u0000\u0000\u0000\u0000",
+      "version": "1.1025.1100.903\u0000\u0000\u0000\u0000",
+      "publisher": "成都奇鲁科技有限公司\u0000\u0000\u0000\u0000",
+      "source": "注册表",
+      "installPath": "C:\\Users\\PC\\AppData\\Roaming\\DataVault",
+      "installPathPattern": "C:\\Users\\*\\AppData\\Roaming\\DataVault",
+      "mainExe": "C:\\Users\\PC\\AppData\\Roaming\\DataVault\\datavault_service.exe",
+      "portable": false,
+      "matched": "",
+      "severity": 4,
+      "score": 0,
+      "decision": "None",
+      "label": "rogue",
+      "collectorVerdict": "未知",
+      "uninstallString": "C:\\Users\\PC\\AppData\\Roaming\\DataVault\\uninstall.exe\u0000\u0000\u0000\u0000",
+      "signed": false,
+      "signatureStatus": "Unsigned",
+      "tags": ["鲁大师","流氓软件"]
+    }
+  ]
+}
