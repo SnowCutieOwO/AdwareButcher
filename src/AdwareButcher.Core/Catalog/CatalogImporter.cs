@@ -207,20 +207,37 @@ public static class CatalogImporter
         if (!item.TryGetProperty(name, out var value)) return "";
         return value.ValueKind switch
         {
-            JsonValueKind.String => CleanText(value.GetString()),
+            JsonValueKind.String => CleanText(ReadJsonString(value)),
             JsonValueKind.Number => value.ToString(),
             _ => "",
         };
     }
 
+    private static string ReadJsonString(JsonElement value)
+    {
+        try { return value.GetString() ?? ""; }
+        catch (InvalidOperationException) { return ""; }
+    }
+
     private static string CleanText(string? value) =>
-        (value ?? "").Replace("\0", "").Trim();
+        TextNormalizer.SanitizeUtf16(value).Replace("\0", "").Trim();
 
     private static int? GetInt(JsonElement item, string name)
     {
         if (!item.TryGetProperty(name, out var value)) return null;
         if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int number)) return number;
-        if (value.ValueKind == JsonValueKind.String && int.TryParse(value.GetString(), out int parsed)) return parsed;
+        if (value.ValueKind == JsonValueKind.String)
+        {
+            try
+            {
+                if (int.TryParse(value.GetString(), out int parsed)) return parsed;
+            }
+            catch (InvalidOperationException)
+            {
+                // Invalid UTF-16 (for example a lone \ud800 escape) in a report must not
+                // abort the whole catalog merge.
+            }
+        }
         return null;
     }
 
@@ -231,7 +248,12 @@ public static class CatalogImporter
         foreach (var entry in value.EnumerateArray())
         {
             if (entry.ValueKind == JsonValueKind.String)
-                yield return entry.GetString() ?? "";
+            {
+                string text;
+                try { text = entry.GetString() ?? ""; }
+                catch (InvalidOperationException) { text = ""; }
+                yield return CleanText(text);
+            }
         }
     }
 }

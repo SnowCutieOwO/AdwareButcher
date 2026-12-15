@@ -175,7 +175,9 @@ public sealed class SqliteDatabase : IDisposable
                 break;
             case string s:
             {
-                byte[] bytes = Encoding.UTF8.GetBytes(s);
+                // SQLite stores UTF-8. Sanitize lone surrogates first so a malformed
+                // registry/PE value never gets silently replaced inconsistently.
+                byte[] bytes = Encoding.UTF8.GetBytes(AdwareButcher.Core.Util.TextNormalizer.SanitizeUtf16(s));
                 SqliteNative.sqlite3_bind_text(stmt, index, bytes, bytes.Length, SqliteNative.SQLITE_TRANSIENT);
                 break;
             }

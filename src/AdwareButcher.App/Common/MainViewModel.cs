@@ -33,6 +33,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private readonly RelayCommand _addExcludedRootCommand;
     private readonly RelayCommand _deleteRowCommand;
     private readonly RelayCommand _deleteAllPortableCommand;
+    private readonly RelayCommand _diagnosticCommand;
     private readonly List<string> _manualRoots = new();
     private readonly HashSet<string> _hiddenKeys = new(StringComparer.OrdinalIgnoreCase);
     private CancellationTokenSource? _cts;
@@ -91,6 +92,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _addExcludedRootCommand = new RelayCommand(AddExcludedRoot, () => !IsBusy);
         _deleteRowCommand = new RelayCommand(DeleteRow, _ => !IsBusy);
         _deleteAllPortableCommand = new RelayCommand(DeleteAllPortable, () => !IsBusy);
+        _diagnosticCommand = new RelayCommand(GenerateDiagnostic);
         SelectAllCommand = new RelayCommand(() => SetCleanerSelection(true));
         ClearSelectionCommand = new RelayCommand(() => SetCleanerSelection(false));
         SelectAllCollectorCommand = new RelayCommand(() => SetCollectorSelection(true));
@@ -139,6 +141,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand AddExcludedRootCommand => _addExcludedRootCommand;
     public ICommand DeleteRowCommand => _deleteRowCommand;
     public ICommand DeleteAllPortableCommand => _deleteAllPortableCommand;
+    public ICommand DiagnosticCommand => _diagnosticCommand;
     public ICommand SelectAllCommand { get; }
     public ICommand ClearSelectionCommand { get; }
     public ICommand SelectAllCollectorCommand { get; }
@@ -302,7 +305,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "保存便携目录失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(ErrorMessage(ex, "保存便携目录"), "保存便携目录失败", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         OnPropertyChanged(nameof(ExtraRootsText));
@@ -333,7 +336,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "保存排除目录失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(ErrorMessage(ex, "保存排除目录"), "保存排除目录失败", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         OnPropertyChanged(nameof(ExcludedRootsText));
@@ -386,6 +389,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             {
                 tags = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
                 StatusText = "标签读取失败：" + ex.Message;
+                DiagnosticReport.WriteException(ex, "扫描时读取本地标签");
             }
 
             foreach (var item in result.Items)
@@ -418,8 +422,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
+            string? report = DiagnosticReport.WriteException(ex, "扫描");
             StatusText = "扫描失败：" + ex.Message;
-            MessageBox.Show(ex.ToString(), "扫描失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ErrorMessage(ex.Message, report), "扫描失败", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
@@ -465,7 +470,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "保存删除记录失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(ErrorMessage(ex, "保存删除记录"), "保存删除记录失败", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -496,7 +501,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "保存删除记录失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(ErrorMessage(ex, "保存删除记录"), "保存删除记录失败", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -531,7 +536,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "保存删除记录失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(ErrorMessage(ex, "保存删除记录"), "保存删除记录失败", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -618,7 +623,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.ToString(), "卸载过程出错", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ErrorMessage(ex, "卸载过程"), "卸载过程出错", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
@@ -664,7 +669,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"无法打开资源管理器：{ex.Message}", "定位位置", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(ErrorMessage(ex, "定位位置"), "定位位置", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -701,7 +706,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "保存标签失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ErrorMessage(ex, "保存标签"), "保存标签失败", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -812,7 +817,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         catch (Exception ex)
         {
             StatusText = "更新失败：" + ex.Message;
-            MessageBox.Show(ex.ToString(), "更新失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ErrorMessage(ex, "更新标签库"), "更新失败", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
@@ -918,9 +923,35 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.ToString(), "导出失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ErrorMessage(ex, "导出采集数据"), "导出失败", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
+
+    private void GenerateDiagnostic()
+    {
+        string? path = DiagnosticReport.WriteDiagnostic(
+            "用户手动生成。说明：清理器/采集器/清理列表当前状态 " +
+            $"共 {Rows.Count} 项，清理器视图 {RowsView.Cast<object>().Count()} 项，" +
+            $"采集器视图 {CollectorView.Cast<object>().Count()} 项，清理列表 {CleanupView.Cast<object>().Count()} 项；" +
+            $"标签库版本 {_lastResult?.CatalogVersion ?? "未扫描"}。");
+        if (path is null)
+        {
+            MessageBox.Show("诊断文件生成失败，请检查程序目录和本地数据目录是否可写。",
+                "生成诊断文件", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        StatusText = "已生成诊断文件：" + path;
+        MessageBox.Show($"诊断文件已生成：\n\n{path}\n\n请把该文件发给开发者用于排查。",
+            "生成诊断文件", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private static string ErrorMessage(Exception ex, string source) =>
+        ErrorMessage(ex.Message, DiagnosticReport.WriteException(ex, source));
+
+    private static string ErrorMessage(string message, string? report) =>
+        report is null
+            ? message + "\n\n错误报告文件生成失败，详细信息已尝试写入日志。"
+            : message + $"\n\n错误报告已生成：\n{report}\n\n请把该文件发给开发者用于排查。";
 
     private static string Csv(string? value)
     {

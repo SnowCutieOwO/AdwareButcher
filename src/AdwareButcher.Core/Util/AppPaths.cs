@@ -80,4 +80,28 @@ public static class AppPaths
         Directory.CreateDirectory(LogRoot);
         return Path.Combine(LogRoot, $"app-{DateTime.Now:yyyyMMdd}.log");
     }
+
+    /// <summary>
+    /// Error/diagnostic files live beside the program (in exports\errors) so the user
+    /// can find and send them without digging into AppData; fall back to LocalAppData
+    /// when the program directory is read-only.
+    /// </summary>
+    public static string ErrorRoot
+    {
+        get
+        {
+            try
+            {
+                string dir = Path.Combine(ExportRoot, "errors");
+                Directory.CreateDirectory(dir);
+                return dir;
+            }
+            catch
+            {
+                string dir = Path.Combine(LocalRoot, "errors");
+                Directory.CreateDirectory(dir);
+                return dir;
+            }
+        }
+    }
 }

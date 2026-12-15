@@ -383,6 +383,6 @@ public sealed class UninstallService
             builder.Append(Path.GetInvalidFileNameChars().Contains(c) ? '_' : c);
         }
         string result = builder.ToString().Trim();
-        return result.Length == 0 ? "unknown" : result[..Math.Min(80, result.Length)];
+        return result.Length == 0 ? "unknown" : AdwareButcher.Core.Util.TextNormalizer.TruncateSafe(result, 80);
     }
 }

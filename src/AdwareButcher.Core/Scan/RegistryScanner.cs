@@ -168,9 +168,9 @@ public sealed class RegistryScanner
                 item.Raw[valueName] = value switch
                 {
                     null => null,
-                    string s => s,
-                    string[] arr => string.Join(";", arr),
-                    _ => value.ToString(),
+                    string s => TextNormalizer.SanitizeUtf16(s),
+                    string[] arr => TextNormalizer.SanitizeUtf16(string.Join(";", arr)),
+                    _ => TextNormalizer.SanitizeUtf16(value.ToString()),
                 };
             }
             catch { /* ignore */ }
@@ -217,7 +217,7 @@ public sealed class RegistryScanner
                 if (normalizedName.Length > 0 && normalized.Length > 0)
                 {
                     if (normalizedName.Contains(normalized) || normalized.Contains(normalizedName)) score += 50;
-                    else if (normalizedName.Length >= 4 && normalized.Contains(normalizedName[..Math.Min(4, normalizedName.Length)])) score += 10;
+                    else if (normalizedName.Length >= 4 && normalized.Contains(TextNormalizer.TruncateSafe(normalizedName, 4))) score += 10;
                 }
 
                 long size = 0;

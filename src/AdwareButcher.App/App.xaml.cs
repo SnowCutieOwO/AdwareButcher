@@ -12,29 +12,24 @@ public partial class App : Application
         base.OnStartup(e);
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
-            Log("AppDomain", args.ExceptionObject as Exception);
+            DiagnosticReport.WriteException(
+                args.ExceptionObject as Exception ?? new InvalidOperationException("非异常对象: " + args.ExceptionObject),
+                "AppDomain 未处理异常");
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            DiagnosticReport.WriteException(args.Exception, "TaskScheduler 未观察异常");
+            args.SetObserved();
+        };
     }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        Log("Dispatcher", e.Exception);
-        MessageBox.Show(e.Exception.Message + "\n\n详细信息已写入日志。", "程序出错",
+        string? report = DiagnosticReport.WriteException(e.Exception, "UI 线程未处理异常");
+        string detail = report is null
+            ? "\n\n错误报告文件生成失败，详细信息已尝试写入日志。"
+            : $"\n\n错误报告已生成：\n{report}\n\n请把该文件发给开发者用于排查。";
+        MessageBox.Show(e.Exception.Message + detail, "程序出错",
             MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
-    }
-
-    private static void Log(string source, Exception? ex)
-    {
-        if (ex is null) return;
-        try
-        {
-            Directory.CreateDirectory(AppPaths.LogRoot);
-            string path = Path.Combine(AppPaths.LogRoot, $"app-{DateTime.Now:yyyyMMdd}.log");
-            File.AppendAllText(path, $"[{DateTime.Now:O}] {source}{Environment.NewLine}{ex}{Environment.NewLine}{Environment.NewLine}");
-        }
-        catch
-        {
-            // Logging must never mask the original failure.
-        }
     }
 }

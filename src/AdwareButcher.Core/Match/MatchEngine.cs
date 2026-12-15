@@ -584,7 +584,8 @@ public sealed class MatchEngine
     private static string Truncate(string? value, int max = 200)
     {
         if (string.IsNullOrEmpty(value)) return "";
-        return value.Length <= max ? value : value[..max] + "…";
+        string safe = TextNormalizer.SanitizeUtf16(value);
+        return safe.Length <= max ? safe : TextNormalizer.TruncateSafe(safe, max) + "…";
     }
 
     private readonly record struct RuleEvaluation(bool Satisfied, int HitCount, int ConditionScore, string Detail);

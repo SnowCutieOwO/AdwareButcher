@@ -185,10 +185,22 @@ AdwareButcher.Cli selftest
 | 标签库备份 | 同目录 `catalog.previous.db` |
 | 本机记录 | `%LocalAppData%\AdwareButcher\local\local.db` |
 | 隔离区/日志 | `%LocalAppData%\AdwareButcher\local\quarantine|logs\` |
-| 采集导出 | 程序目录 `exports\` |
+| 采集导出 / 诊断文件 | 程序目录 `exports\` / `exports\errors\` |
 
 设置 `ADWAREBUTCHER_DATA_ROOT=<目录>` 可把标签库、本机记录、隔离区与日志重定向（测试/便携用）；
 采集导出仍固定在程序目录的 `exports\`。
+
+## 出错时如何反馈
+
+- 程序出现未处理异常时，会自动生成 `exports\errors\error-yyyyMMdd-HHmmss-fff.txt`，
+  弹窗里会直接显示文件路径；如果程序目录不可写，则退回到
+  `%LocalAppData%\AdwareButcher\local\errors\`。
+- 没有弹窗但结果异常时（例如扫描漏项、某个特殊名称的目录没识别出来），
+  点右上角 **“生成诊断文件”**，会生成 `exports\errors\diagnostic-*.txt`。
+- 诊断文件包含程序版本、系统与 .NET 版本、数据目录、标签库版本、
+  当前清理器/采集器/清理列表的条目数量，以及最近 200 行运行日志。
+  把整个 `.txt` 文件发给开发者即可排查；日常完整日志在
+  `%LocalAppData%\AdwareButcher\local\logs\app-yyyyMMdd.log`。
 
 ## 安全说明
 
@@ -226,4 +238,3 @@ docs/                    发布流程、手动合并、导出字段文档
 
 见 [CONTRIBUTING.md](CONTRIBUTING.md)。安全问题见 [SECURITY.md](SECURITY.md)。
 仓库未附带 `LICENSE` 文件；如需开源发布，请先选择 MIT / Apache-2.0 等许可证。
-

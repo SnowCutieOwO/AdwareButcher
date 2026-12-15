@@ -35,7 +35,7 @@ public static class TextNormalizer
     public static string NormalizeName(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return string.Empty;
-        string s = value.Normalize(NormalizationForm.FormKC);
+        string s = NormalizeFormKC(SanitizeUtf16(value));
         s = RemoveZeroWidth(s);
         s = s.Replace('　', ' ');
         s = BracketNoise.Replace(s, " ");
@@ -44,9 +44,12 @@ public static class TextNormalizer
         s = MultiSpace.Replace(s, " ").Trim();
         // Punctuation is not meaningful for product-name identity; collapse it away.
         var sb = new StringBuilder(s.Length);
-        foreach (char c in s)
+        // Enumerate Unicode scalar values, not UTF-16 chars: characters outside the BMP
+        // (emoji, CJK extension B, rare symbols) are surrogate pairs and were previously
+        // dropped entirely, which made such product/folder names unmatchable.
+        foreach (Rune rune in s.EnumerateRunes())
         {
-            if (char.IsLetterOrDigit(c) || c == '+') sb.Append(c);
+            if (Rune.IsLetterOrDigit(rune) || rune.Value == '+') sb.Append(rune.ToString());
         }
         return sb.ToString();
     }
@@ -54,7 +57,7 @@ public static class TextNormalizer
     public static string NormalizePublisher(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return string.Empty;
-        string s = value.Normalize(NormalizationForm.FormKC);
+        string s = NormalizeFormKC(SanitizeUtf16(value));
         s = RemoveZeroWidth(s).ToLowerInvariant();
         s = MultiSpace.Replace(s, " ").Trim();
 
@@ -81,9 +84,9 @@ public static class TextNormalizer
         }
 
         var sb = new StringBuilder(s.Length);
-        foreach (char c in s)
+        foreach (Rune rune in s.EnumerateRunes())
         {
-            if (char.IsLetterOrDigit(c)) sb.Append(c);
+            if (Rune.IsLetterOrDigit(rune)) sb.Append(rune.ToString());
         }
         return sb.ToString();
     }
@@ -94,7 +97,10 @@ public static class TextNormalizer
         string s = value.Trim().Trim('"');
         try { s = Environment.ExpandEnvironmentVariables(s); } catch { /* ignore malformed % */ }
         s = s.Replace('/', '\\');
-        s = MultiSpace.Replace(s, " ").Trim();
+        // Do not collapse whitespace here: spaces (including Unicode spaces) are valid
+        // parts of a Windows directory name. Collapsing them made different folders
+        // compare as the same path, or a path fail to match the real directory.
+        s = s.Trim();
         try
         {
             if (s.Length > 1 && !s.StartsWith(@"\\", StringComparison.Ordinal))
@@ -133,7 +139,7 @@ public static class TextNormalizer
     public static string NormalizeForMatch(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return string.Empty;
-        string s = value.Normalize(NormalizationForm.FormKC);
+        string s = NormalizeFormKC(SanitizeUtf16(value));
         s = RemoveZeroWidth(s).ToLowerInvariant();
         return MultiSpace.Replace(s, " ").Trim();
     }
@@ -156,9 +162,76 @@ public static class TextNormalizer
         if (string.IsNullOrWhiteSpace(value)) return null;
         // Registry values from some installers are padded with NUL characters. They are
         // invisible in the UI but would be stored in the catalog and poison later matches.
-        string s = value.Replace("\0", "").Trim();
+        string s = SanitizeUtf16(value).Replace("\0", "").Trim();
         if (s.Length == 0) return null;
-        return s.Length <= maxLength ? s : s[..maxLength];
+        return TruncateSafe(s, maxLength);
+    }
+
+    /// <summary>
+    /// Replaces unpaired UTF-16 surrogates with U+FFFD. Registry values, PE version
+    /// resources and truncated strings can contain lone surrogates; .NET's
+    /// <see cref="string.Normalize(NormalizationForm)"/> throws on them, which used to
+    /// abort a scan (and even startup) on some unusual Unicode names/paths.
+    /// </summary>
+    public static string SanitizeUtf16(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return string.Empty;
+        StringBuilder? sb = null;
+        for (int i = 0; i < value.Length; i++)
+        {
+            char c = value[i];
+            if (char.IsHighSurrogate(c))
+            {
+                if (i + 1 < value.Length && char.IsLowSurrogate(value[i + 1]))
+                {
+                    sb?.Append(c).Append(value[i + 1]);
+                    i++;
+                }
+                else
+                {
+                    sb ??= new StringBuilder(value.Length).Append(value, 0, i);
+                    sb.Append('\uFFFD');
+                }
+            }
+            else if (char.IsLowSurrogate(c))
+            {
+                sb ??= new StringBuilder(value.Length).Append(value, 0, i);
+                sb.Append('\uFFFD');
+            }
+            else
+            {
+                sb?.Append(c);
+            }
+        }
+        return sb is null ? value : sb.ToString();
+    }
+
+    /// <summary>
+    /// Truncates without splitting a surrogate pair or combining sequence. Older code
+    /// used value[..max], which could produce an invalid string and trigger the
+    /// Normalize/getString failures above.
+    /// </summary>
+    public static string TruncateSafe(string? value, int maxLength)
+    {
+        string s = SanitizeUtf16(value);
+        if (maxLength <= 0) return string.Empty;
+        if (s.Length <= maxLength) return s;
+        int cut = 0;
+        var e = StringInfo.GetTextElementEnumerator(s);
+        while (e.MoveNext())
+        {
+            int start = e.ElementIndex;
+            int end = start + e.GetTextElement().Length;
+            if (end > maxLength) break;
+            cut = end;
+        }
+        return cut == 0 ? string.Empty : s[..cut];
+    }
+
+    private static string NormalizeFormKC(string value)
+    {
+        try { return value.Normalize(NormalizationForm.FormKC); }
+        catch { return value; }
     }
 
     private static string RemoveZeroWidth(string s)

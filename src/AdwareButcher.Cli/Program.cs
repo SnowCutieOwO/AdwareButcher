@@ -315,6 +315,34 @@ internal static class Program
                 InstallLocation = @"C:\Windows\System32",
             }, MatchDecision.None);
 
+            // Unicode regressions: names outside the BMP (surrogate pairs), unpaired
+            // surrogates from broken registry values, and spaces inside paths.
+            string unicodeName = AdwareButcher.Core.Util.TextNormalizer.NormalizeName("𠮷野家😀工具");
+            bool unicodeNameOk = unicodeName.Contains("𠮷") && unicodeName.Contains("工具")
+                                 && !unicodeName.Contains('\uFFFD');
+            Console.WriteLine($"{(unicodeNameOk ? "PASS" : "FAIL")}  Unicode 名称规范化: {unicodeName}");
+            if (!unicodeNameOk) failures++;
+
+            string broken = "坏" + '\uD800' + "名字";
+            string sanitized = AdwareButcher.Core.Util.TextNormalizer.NormalizeName(broken);
+            bool brokenOk = sanitized.Length > 0;
+            try { _ = AdwareButcher.Core.Util.TextNormalizer.NormalizePublisher(broken); }
+            catch { brokenOk = false; }
+            Console.WriteLine($"{(brokenOk ? "PASS" : "FAIL")}  非法 UTF-16 不再导致规范化异常: {sanitized}");
+            if (!brokenOk) failures++;
+
+            string emojiText = "a😀b";
+            string truncated = AdwareButcher.Core.Util.TextNormalizer.TruncateSafe(emojiText, 3);
+            bool truncateOk = truncated == "a😀"
+                              && AdwareButcher.Core.Util.TextNormalizer.TruncateSafe("a😀b", 2) == "a";
+            Console.WriteLine($"{(truncateOk ? "PASS" : "FAIL")}  安全截断不切开代理对: {truncated}");
+            if (!truncateOk) failures++;
+
+            string pathWithSpaces = AdwareButcher.Core.Util.TextNormalizer.NormalizePath(@"C:\工具　目录  A  B");
+            bool pathOk = pathWithSpaces.EndsWith("工具　目录  a  b", StringComparison.Ordinal);
+            Console.WriteLine($"{(pathOk ? "PASS" : "FAIL")}  路径保留 Unicode/连续空格: {pathWithSpaces}");
+            if (!pathOk) failures++;
+
             var uninstall = new UninstallService();
             void CheckPlan(string name, ScanItem item, string expectedKind, bool official, string? argsContains = null)
             {
@@ -421,6 +449,28 @@ internal static class Program
             Console.WriteLine($"{(cancelByStateOk ? "PASS" : "FAIL")}  退出码 0 但软件仍在→用户取消: {cancelByState.Message}");
             if (!cancelByStateOk) failures++;
 
+            string? oldExportRoot = Environment.GetEnvironmentVariable("ADWAREBUTCHER_EXPORT_ROOT");
+            Environment.SetEnvironmentVariable("ADWAREBUTCHER_EXPORT_ROOT", Path.Combine(dir, "exports"));
+            try
+            {
+                string? errorReport = DiagnosticReport.WriteException(
+                    new InvalidOperationException("selftest 错误 " + "坏" + '\uD800'), "selftest");
+                bool errorReportOk = errorReport is not null && File.Exists(errorReport)
+                                     && File.ReadAllText(errorReport).Contains("InvalidOperationException");
+                Console.WriteLine($"{(errorReportOk ? "PASS" : "FAIL")}  自动错误报告: {errorReport}");
+                if (!errorReportOk) failures++;
+
+                string? diagnostic = DiagnosticReport.WriteDiagnostic("selftest 诊断");
+                bool diagnosticOk = diagnostic is not null && File.Exists(diagnostic)
+                                    && File.ReadAllText(diagnostic).Contains("AdwareButcher 诊断文件");
+                Console.WriteLine($"{(diagnosticOk ? "PASS" : "FAIL")}  手动诊断文件: {diagnostic}");
+                if (!diagnosticOk) failures++;
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("ADWAREBUTCHER_EXPORT_ROOT", oldExportRoot);
+            }
+
             Console.WriteLine(failures == 0 ? "SELFTEST OK" : $"SELFTEST FAILED ({failures})");
             return failures == 0 ? 0 : 1;
         }
@@ -468,7 +518,10 @@ internal static class Program
     }
 
     private static string Truncate(string value, int max)
-        => value.Length <= max ? value : value[..(max - 1)] + "…";
+    {
+        string safe = AdwareButcher.Core.Util.TextNormalizer.SanitizeUtf16(value);
+        return safe.Length <= max ? safe : AdwareButcher.Core.Util.TextNormalizer.TruncateSafe(safe, Math.Max(1, max - 1)) + "…";
+    }
 
     private static int Unknown(string command)
     {

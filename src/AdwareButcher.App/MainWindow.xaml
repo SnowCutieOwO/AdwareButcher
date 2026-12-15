@@ -24,6 +24,9 @@
                                Foreground="{StaticResource Muted}" Margin="0,3,0,0" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+                    <Button Content="生成诊断文件" Command="{Binding DiagnosticCommand}"
+                            ToolTip="打包程序版本、标签库版本、环境和最近日志，便于把问题发给开发者排查"
+                            HorizontalAlignment="Right" Margin="0,0,0,4" />
                     <TextBlock Text="标签顺序：建议卸载等级 · 所属厂商 · 来源路径 · 软件类型"
                                Foreground="{StaticResource Muted}" HorizontalAlignment="Right" />
                     <TextBlock Text="默认仅显示等级；勾选“展示全部”后展开其余标签"

@@ -5,6 +5,7 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows.Media;
 using AdwareButcher.Core.Models;
+using AdwareButcher.Core.Util;
 
 namespace AdwareButcher.App.Common;
 
@@ -108,20 +109,27 @@ public sealed class ItemRow : INotifyPropertyChanged
 
     public string Key => Item.NormalizedDisplayName + "|" + Item.NormalizedPublisher;
 
-    public string Name => string.IsNullOrWhiteSpace(Item.DisplayName) ? "(未命名)" : Item.DisplayName;
+    public string Name => TextNormalizer.SanitizeUtf16(
+        string.IsNullOrWhiteSpace(Item.DisplayName) ? "(未命名)" : Item.DisplayName);
 
-    public string Version => Item.DisplayVersion ?? "";
+    public string Version => TextNormalizer.SanitizeUtf16(Item.DisplayVersion ?? "");
 
-    public string Publisher => string.IsNullOrWhiteSpace(Item.Publisher) ? "未知厂商" : Item.Publisher;
+    public string Publisher => TextNormalizer.SanitizeUtf16(
+        string.IsNullOrWhiteSpace(Item.Publisher) ? "未知厂商" : Item.Publisher);
 
     public string SourcePath
     {
         get
         {
             string? root = Item.EffectiveInstallRoot;
-            if (!string.IsNullOrWhiteSpace(root)) return root!;
-            if (!string.IsNullOrWhiteSpace(Item.MainExe)) return Path.GetDirectoryName(Item.MainExe!) ?? Item.MainExe!;
-            if (!string.IsNullOrWhiteSpace(Item.RegistryKey)) return Item.RegistryKey!;
+            if (!string.IsNullOrWhiteSpace(root)) return TextNormalizer.SanitizeUtf16(root);
+            if (!string.IsNullOrWhiteSpace(Item.MainExe))
+            {
+                string mainExe = TextNormalizer.SanitizeUtf16(Item.MainExe);
+                try { return Path.GetDirectoryName(mainExe) ?? mainExe; }
+                catch { return mainExe; }
+            }
+            if (!string.IsNullOrWhiteSpace(Item.RegistryKey)) return TextNormalizer.SanitizeUtf16(Item.RegistryKey);
             return "未记录路径";
         }
     }

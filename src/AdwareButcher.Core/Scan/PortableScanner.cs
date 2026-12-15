@@ -273,7 +273,7 @@ public sealed class PortableScanner
         string product = bestPe.ProductName ?? bestPe.FileDescription ?? dirName;
         product = product.Trim();
         if (product.Length == 0) product = dirName;
-        if (product.Length > 200) product = product[..200];
+        product = TextNormalizer.TruncateSafe(product, 200);
 
         string? publisher = bestPe.CompanyName;
         string? version = bestPe.ProductVersion ?? bestPe.FileVersion;
