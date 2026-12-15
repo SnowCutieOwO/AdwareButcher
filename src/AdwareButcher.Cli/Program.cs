@@ -83,6 +83,7 @@ internal static class Program
                     break;
                 case "--portable-root" when i + 1 < args.Length:
                     options.ExtraPortableRoots.Add(args[++i]);
+                    options.ManualPortableRoots.Add(args[i]);
                     break;
                 case "--json" when i + 1 < args.Length:
                     jsonPath = args[++i];

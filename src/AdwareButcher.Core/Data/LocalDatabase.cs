@@ -50,6 +50,28 @@ public sealed class LocalDatabase : IDisposable
                 hidden_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS manual_scan_entry (
+                id TEXT PRIMARY KEY,
+                display_name TEXT NOT NULL,
+                display_version TEXT,
+                publisher TEXT,
+                install_location TEXT,
+                main_exe TEXT NOT NULL,
+                uninstall_string TEXT,
+                quiet_uninstall_string TEXT,
+                file_sha256 TEXT,
+                cert_thumbprint TEXT,
+                cert_subject TEXT,
+                cert_issuer TEXT,
+                signed INTEGER,
+                signature_status TEXT,
+                product_name TEXT,
+                company_name TEXT,
+                file_description TEXT,
+                original_filename TEXT,
+                created_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS scan_session (
                 id TEXT PRIMARY KEY,
                 mode TEXT NOT NULL,
@@ -224,7 +246,12 @@ public sealed class LocalDatabase : IDisposable
                 """,
                 ("@id", item.Id),
                 ("@session", result.SessionId),
-                ("@source", item.IsPortable ? "portable" : "registry"),
+                ("@source", item.Source switch
+                {
+                    AppSource.Portable => "portable",
+                    AppSource.Manual => "manual",
+                    _ => "registry",
+                }),
                 ("@reg_key", item.RegistryKey),
                 ("@reg_view", item.RegistryView),
                 ("@name", item.DisplayName),
@@ -423,6 +450,84 @@ public sealed class LocalDatabase : IDisposable
             .Select(r => r["dir"]?.ToString() ?? "")
             .Where(d => d.Length > 0)
             .ToList();
+    }
+
+    public void AddManualScanEntry(ScanItem item)
+    {
+        if (string.IsNullOrWhiteSpace(item.MainExe)) return;
+        // The main executable identifies a manual entry; replace an older record
+        // for the same executable instead of accumulating duplicates.
+        _db.Execute("DELETE FROM manual_scan_entry WHERE main_exe=@main_exe COLLATE NOCASE",
+            ("@main_exe", item.MainExe));
+        _db.Execute("""
+            INSERT OR REPLACE INTO manual_scan_entry(
+                id,display_name,display_version,publisher,install_location,main_exe,
+                uninstall_string,quiet_uninstall_string,file_sha256,cert_thumbprint,
+                cert_subject,cert_issuer,signed,signature_status,product_name,
+                company_name,file_description,original_filename,created_at)
+            VALUES(@id,@name,@version,@publisher,@location,@main_exe,@uninstall,@quiet,
+                @sha,@thumb,@subject,@issuer,@signed,@sig_status,@product,@company,
+                @description,@original,@now)
+            """,
+            ("@id", item.Id), ("@name", item.DisplayName), ("@version", item.DisplayVersion),
+            ("@publisher", item.Publisher), ("@location", item.InstallLocation),
+            ("@main_exe", item.MainExe), ("@uninstall", item.UninstallString),
+            ("@quiet", item.QuietUninstallString), ("@sha", item.FileSha256),
+            ("@thumb", item.CertThumbprint), ("@subject", item.CertSubject),
+            ("@issuer", item.CertIssuer), ("@signed", item.Signed is null ? null : item.Signed.Value ? 1 : 0),
+            ("@sig_status", item.SignatureStatus), ("@product", item.ProductName),
+            ("@company", item.CompanyName), ("@description", item.FileDescription),
+            ("@original", item.OriginalFilename), ("@now", IdGen.NowIso()));
+    }
+
+    public List<ScanItem> GetManualScanEntries()
+    {
+        var items = new List<ScanItem>();
+        foreach (var row in _db.Query("SELECT * FROM manual_scan_entry ORDER BY created_at"))
+        {
+            string mainExe = row["main_exe"]?.ToString() ?? "";
+            if (string.IsNullOrWhiteSpace(mainExe)) continue;
+            var item = new ScanItem
+            {
+                Id = row["id"]?.ToString() ?? IdGen.New("mn_"),
+                Source = AppSource.Manual,
+                DisplayName = row["display_name"]?.ToString() ?? System.IO.Path.GetFileNameWithoutExtension(mainExe),
+                DisplayVersion = row["display_version"]?.ToString(),
+                Publisher = row["publisher"]?.ToString(),
+                InstallLocation = row["install_location"]?.ToString(),
+                MainExe = mainExe,
+                UninstallString = row["uninstall_string"]?.ToString(),
+                QuietUninstallString = row["quiet_uninstall_string"]?.ToString(),
+                FileSha256 = row["file_sha256"]?.ToString(),
+                CertThumbprint = row["cert_thumbprint"]?.ToString(),
+                CertSubject = row["cert_subject"]?.ToString(),
+                CertIssuer = row["cert_issuer"]?.ToString(),
+                Signed = TryBool(row["signed"]),
+                SignatureStatus = row["signature_status"]?.ToString(),
+                ProductName = row["product_name"]?.ToString(),
+                CompanyName = row["company_name"]?.ToString(),
+                FileDescription = row["file_description"]?.ToString(),
+                OriginalFilename = row["original_filename"]?.ToString(),
+            };
+            item.Raw["manualEntry"] = "true";
+            if (!string.IsNullOrWhiteSpace(item.UninstallString)) item.Raw["manualUninstaller"] = item.UninstallString;
+            items.Add(item);
+        }
+        return items;
+    }
+
+    public void RemoveManualScanEntry(string id)
+    {
+        _db.Execute("DELETE FROM manual_scan_entry WHERE id=@id", ("@id", id));
+    }
+
+    private static bool? TryBool(object? value)
+    {
+        if (value is null) return null;
+        if (value is long l) return l != 0;
+        if (value is int i) return i != 0;
+        if (value is bool b) return b;
+        return value.ToString() is "1" or "true" or "True";
     }
 
     public void HidePortableItem(string itemKey, string? name, string? installPath)

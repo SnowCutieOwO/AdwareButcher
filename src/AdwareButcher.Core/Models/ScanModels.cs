@@ -10,6 +10,7 @@ public enum AppSource
     Portable,
     Service,
     Shortcut,
+    Manual,
 }
 
 public enum MatchDecision
@@ -24,6 +25,7 @@ public sealed class ScanOptions
 {
     public bool IncludePortable { get; set; } = true;
     public bool IncludeShortcuts { get; set; } = true;
+    public bool IncludeManualEntries { get; set; } = true;
     public bool VerifySignatures { get; set; } = true;
     public bool SaveToDatabase { get; set; } = true;
 

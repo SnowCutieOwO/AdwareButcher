@@ -40,7 +40,7 @@ JSON 是 UTF-8（无 BOM），顶层是一个对象，`items` 是数组。下面
 | `name` | string | `示例推广助手` | 软件显示名。优先取注册表 `DisplayName` 或便携程序的 PE `ProductName`。为空时导出为 `(未命名)`。 |
 | `version` | string | `3.2.1` | 显示版本；没有就是空字符串。 |
 | `publisher` | string | `示例网络科技` | 厂商/发布者。没有填写时导出为 `未知厂商`。 |
-| `source` | string | `注册表` | 扫描来源，可能值：`注册表`、`MSI`、`商店`、`便携`、`服务`、`快捷方式`。 |
+| `source` | string | `注册表` | 扫描来源，可能值：`注册表`、`MSI`、`商店`、`便携`、`服务`、`快捷方式`、`手动`。 |
 | `installPath` | string | `C:\Users\me\AppData\Local\DemoAssist` | 原始安装目录，供人阅读。优先安装路径，其次主程序所在目录，再其次注册表键；都没有时为 `未记录路径`。 |
 | `installPathPattern` | string | `C:\Users\*\AppData\Local\DemoAssist` | 机器无关的安装目录 glob：`C:\Users\<用户名>` 自动替换为 `C:\Users\*`。入库用它，不要用 `installPath`。 |
 | `mainExe` | string | `C:\...\DemoAssist.exe` | 主程序完整路径；便携程序通常有，纯注册表项可能为 `null`。 |
@@ -51,7 +51,7 @@ JSON 是 UTF-8（无 BOM），顶层是一个对象，`items` 是数组。下面
 | `decision` | string | `Suggest` | 匹配结论：`None`（未评级）、`Candidate`（疑似）、`Suggest`（建议卸载）、`Whitelisted`（白名单）。 |
 | `label` | string | `unknown` | 审核标签：`unknown`（待审核）、`rogue`（流氓/推广）、`clean`（确认正常）。由采集器“标记”列决定：未知→`unknown`、流氓→`rogue`、正常→`clean`。 |
 | `collectorVerdict` | string | `未知` | 采集器界面上选的中文标记：`未知`、`流氓`、`正常`。方便人读；程序以 `label` 为准。 |
-| `uninstallString` | string | `"C:\...\unins000.exe" /S` | 注册表里的卸载命令；便携程序通常为 `null`。 |
+| `uninstallString` | string/null | `"C:\...\unins000.exe" /S` | 卸载命令。注册表项来自 UninstallString；便携/手动条目来自程序目录或上一级找到的卸载入口，没有则为 `null`。 |
 | `certThumbprint` | string/null | `A1B2...` | 主程序 Authenticode 证书 SHA-1 指纹；无签名或未读取到为 `null`。 |
 | `certSubject` | string/null | `CN=示例网络科技, O=...` | 证书主题；无签名为 `null`。 |
 | `productCode` | string/null | `{11111111-...}` | MSI ProductCode；非 MSI 为 `null`。 |
@@ -99,6 +99,9 @@ JSON 是 UTF-8（无 BOM），顶层是一个对象，`items` 是数组。下面
 - 或 `tags` 含上述词；
 - 或 `severity >= 4`。
 
+采集器导出时 `label` 只会写三种值：`unknown`、`rogue`、`clean`；人工审核时可以把
+`label` 直接写成上面任意一种“确认流氓”的同义值（例如 `adware`、`pua`），合并工具都会接收。
+
 其余 `unknown` / `clean` 条目会被跳过。导入时生成指纹的字段与权重：
 
 | JSON 字段 | 生成的指纹 | 权重 | 说明 |
@@ -121,7 +124,7 @@ JSON 是 UTF-8（无 BOM），顶层是一个对象，`items` 是数组。下面
 同一份导出的 `.csv` 使用以下列，方便快速筛选：
 
 ```text
-name,version,publisher,source,install_path,install_path_pattern,portable,matched,severity,score,decision,mark,tags
+name,version,publisher,source,install_path,install_path_pattern,main_exe,uninstall_path,portable,matched,severity,score,decision,mark,tags
 ```
 
 其中 `mark` 是中文标记（未知/流氓/正常），`tags` 用 ` #` 连接。CSV 是 UTF-8 带 BOM，Excel 直接打开不会乱码。

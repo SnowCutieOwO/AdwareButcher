@@ -78,6 +78,8 @@ public sealed class ItemRow : INotifyPropertyChanged
 
     public bool IsPortable => Item.IsPortable;
 
+    public bool IsManualEntry => Item.Source == AppSource.Manual;
+
     /// <summary>True when the user explicitly added this folder as a portable root.</summary>
     public bool IsManuallyAdded { get; }
 
@@ -98,8 +100,8 @@ public sealed class ItemRow : INotifyPropertyChanged
     /// software. Everything else stays in the cleanup list, where the user can delete it.
     /// </summary>
     public bool IsVerifiedPortable =>
-        Item.IsPortable && !HasUninstaller
-        && (PortableConfidence >= 0.60 || (IsManuallyAdded && PortableConfidence >= 0.45));
+        Item.IsPortable
+        && (IsManuallyAdded || (!HasUninstaller && PortableConfidence >= 0.60));
 
     /// <summary>Unconfirmed portable folders — but never folders that carry an uninstaller
     /// (those are installed software, just registered somewhere we could not read).</summary>
@@ -136,6 +138,8 @@ public sealed class ItemRow : INotifyPropertyChanged
 
     public string TypeText => IsManuallyAdded
         ? "手动便携"
+        : IsManualEntry
+            ? "手动录入"
         : Item.Source == AppSource.Portable
             ? (IsVerifiedPortable ? "便携版" : "待确认便携")
             : "安装版";
@@ -147,6 +151,7 @@ public sealed class ItemRow : INotifyPropertyChanged
         AppSource.Store => "商店",
         AppSource.Portable => "便携",
         AppSource.Service => "服务",
+        AppSource.Manual => "手动",
         _ => "快捷方式"
     };
 
@@ -338,9 +343,12 @@ public sealed class ItemRow : INotifyPropertyChanged
             Tags.Add(new TagPill
             {
                 Text = "类型：" + TypeText,
-                Background = Item.Source == AppSource.Portable ? PillPortableBg : PillInstallBg,
-                Foreground = Item.Source == AppSource.Portable ? PillPortableFg : PillInstallFg,
-                Border = Item.Source == AppSource.Portable ? PillPortableBorder : PillInstallBorder,
+                Background = Item.Source == AppSource.Portable ? PillPortableBg
+                    : Item.Source == AppSource.Manual ? PillManualBg : PillInstallBg,
+                Foreground = Item.Source == AppSource.Portable ? PillPortableFg
+                    : Item.Source == AppSource.Manual ? PillManualFg : PillInstallFg,
+                Border = Item.Source == AppSource.Portable ? PillPortableBorder
+                    : Item.Source == AppSource.Manual ? PillManualBorder : PillInstallBorder,
                 ToolTip = TypeText,
                 MaxWidth = 85
             });

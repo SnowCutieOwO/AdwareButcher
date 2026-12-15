@@ -11,6 +11,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using AdwareButcher.App.Views;
 using AdwareButcher.Core.Data;
+using AdwareButcher.Core.Match;
 using AdwareButcher.Core.Models;
 using AdwareButcher.Core.Scan;
 using AdwareButcher.Core.Uninstall;
@@ -33,6 +34,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private readonly RelayCommand _addExcludedRootCommand;
     private readonly RelayCommand _deleteRowCommand;
     private readonly RelayCommand _deleteAllPortableCommand;
+    private readonly RelayCommand _addManualEntryCommand;
+    private readonly RelayCommand _removeManualEntryCommand;
     private readonly RelayCommand _diagnosticCommand;
     private readonly List<string> _manualRoots = new();
     private readonly HashSet<string> _hiddenKeys = new(StringComparer.OrdinalIgnoreCase);
@@ -92,6 +95,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _addExcludedRootCommand = new RelayCommand(AddExcludedRoot, () => !IsBusy);
         _deleteRowCommand = new RelayCommand(DeleteRow, _ => !IsBusy);
         _deleteAllPortableCommand = new RelayCommand(DeleteAllPortable, () => !IsBusy);
+        _addManualEntryCommand = new RelayCommand(AddManualEntry, () => !IsBusy);
+        _removeManualEntryCommand = new RelayCommand(RemoveManualEntry, () => !IsBusy);
         _diagnosticCommand = new RelayCommand(GenerateDiagnostic);
         SelectAllCommand = new RelayCommand(() => SetCleanerSelection(true));
         ClearSelectionCommand = new RelayCommand(() => SetCleanerSelection(false));
@@ -141,6 +146,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand AddExcludedRootCommand => _addExcludedRootCommand;
     public ICommand DeleteRowCommand => _deleteRowCommand;
     public ICommand DeleteAllPortableCommand => _deleteAllPortableCommand;
+    public ICommand AddManualEntryCommand => _addManualEntryCommand;
+    public ICommand RemoveManualEntryCommand => _removeManualEntryCommand;
     public ICommand DiagnosticCommand => _diagnosticCommand;
     public ICommand SelectAllCommand { get; }
     public ICommand ClearSelectionCommand { get; }
@@ -166,6 +173,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
             _addExcludedRootCommand.RaiseCanExecuteChanged();
             _deleteRowCommand.RaiseCanExecuteChanged();
             _deleteAllPortableCommand.RaiseCanExecuteChanged();
+            _addManualEntryCommand.RaiseCanExecuteChanged();
+            _removeManualEntryCommand.RaiseCanExecuteChanged();
         }
     }
 
@@ -345,6 +354,136 @@ public sealed class MainViewModel : INotifyPropertyChanged
             : $"已保存 {ExcludedRoots.Count} 个不识别目录，下次扫描生效。";
     }
 
+    /// <summary>
+    /// Adds a user-defined scan entry. The user first picks the application core
+    /// executable, then its uninstall entry; the pair is persisted so later scans
+    /// keep showing it without requiring a registry entry.
+    /// </summary>
+    private void AddManualEntry()
+    {
+        var mainDialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "第一步：选择程序主体（主程序 exe）",
+            Filter = "程序 (*.exe)|*.exe|所有文件 (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false,
+        };
+        if (mainDialog.ShowDialog() != true) return;
+        string mainExe = Path.GetFullPath(mainDialog.FileName);
+
+        var uninstallDialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "第二步：选择对应的卸载入口（取消表示没有卸载入口）",
+            Filter = "卸载程序 (*.exe)|*.exe|所有文件 (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false,
+            InitialDirectory = Path.GetDirectoryName(mainExe) ?? "",
+        };
+        string? uninstaller = uninstallDialog.ShowDialog() == true
+            ? Path.GetFullPath(uninstallDialog.FileName)
+            : null;
+        if (uninstaller is not null
+            && string.Equals(uninstaller, mainExe, StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show("卸载入口不能与程序主体相同。", "手动录入", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            using var db = new LocalDatabase();
+            if (db.GetManualScanEntries().Any(e =>
+                    string.Equals(e.MainExe, mainExe, StringComparison.OrdinalIgnoreCase)))
+            {
+                MessageBox.Show("这个程序主体已经在手动条目中了。", "手动录入", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var pe = PeInfoReader.Read(mainExe);
+            var signature = SignatureInspector.Inspect(mainExe);
+            string displayName = FirstNonEmpty(pe.ProductName, pe.FileDescription,
+                Path.GetFileNameWithoutExtension(mainExe));
+            var item = new ScanItem
+            {
+                Id = IdGen.New("mn_"),
+                Source = AppSource.Manual,
+                DisplayName = TextNormalizer.CleanString(displayName, 300) ?? displayName,
+                DisplayVersion = TextNormalizer.CleanString(pe.ProductVersion ?? pe.FileVersion, 100),
+                Publisher = TextNormalizer.CleanString(pe.CompanyName, 300),
+                InstallLocation = Path.GetDirectoryName(mainExe),
+                MainExe = mainExe,
+                UninstallString = uninstaller is null ? null : "\"" + uninstaller + "\"",
+                FileSha256 = PeInfoReader.ComputeSha256(mainExe),
+                CertThumbprint = signature.Thumbprint,
+                CertSubject = signature.Subject,
+                CertIssuer = signature.Issuer,
+                Signed = signature.HasSignature,
+                SignatureStatus = signature.Status,
+                CompanyName = pe.CompanyName,
+                ProductName = pe.ProductName,
+                FileDescription = pe.FileDescription,
+                OriginalFilename = pe.OriginalFilename,
+            };
+            item.Raw["manualEntry"] = "true";
+            if (uninstaller is not null) item.Raw["manualUninstaller"] = uninstaller;
+            db.AddManualScanEntry(item);
+
+            CatalogSnapshot snapshot;
+            try { using var catalog = new CatalogDatabase(); snapshot = catalog.LoadSnapshot(); }
+            catch { snapshot = new CatalogSnapshot(); }
+            item.Match = new MatchEngine(snapshot).Match(item);
+
+            var tags = db.GetLocalTags();
+            tags.TryGetValue(item.NormalizedDisplayName + "|" + item.NormalizedPublisher, out var manualTags);
+            var row = new ItemRow(item, manualTags) { ShowAll = ShowAll, IsCollectorSelected = true };
+            Rows.Add(row);
+            _lastResult?.Items.Add(item);
+            OnPropertyChanged(nameof(SummaryText));
+            StatusText = uninstaller is null
+                ? $"已添加手动条目：{row.Name}（未指定卸载入口）"
+                : $"已添加手动条目：{row.Name}，卸载入口：{uninstaller}";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ErrorMessage(ex, "手动录入条目"), "手动录入失败", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void RemoveManualEntry()
+    {
+        var rows = Rows.Where(r => r.IsManualEntry && r.IsCollectorSelected).ToList();
+        if (rows.Count == 0)
+        {
+            MessageBox.Show("请先在采集器中勾选要移除的手动条目。", "未选择", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (MessageBox.Show($"将移除 {rows.Count} 条手动录入条目（不会删除磁盘文件），是否继续？",
+                "移除手动条目", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        try
+        {
+            using var db = new LocalDatabase();
+            foreach (var row in rows)
+            {
+                db.RemoveManualScanEntry(row.Item.Id);
+                Rows.Remove(row);
+                _lastResult?.Items.Remove(row.Item);
+            }
+            OnPropertyChanged(nameof(SummaryText));
+            StatusText = $"已移除 {rows.Count} 条手动录入条目。";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ErrorMessage(ex, "移除手动条目"), "移除手动条目失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private static string FirstNonEmpty(params string?[] values) =>
+        values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? "未命名";
+
     private async Task ScanAsync()
     {
         if (IsBusy) return;
@@ -399,6 +538,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 bool manuallyAdded = item.Raw.TryGetValue("portableManualRoot", out string? manualRoot)
                     && string.Equals(manualRoot, "true", StringComparison.OrdinalIgnoreCase);
                 var row = new ItemRow(item, manual, manuallyAdded) { ShowAll = ShowAll };
+                // Manually entered entries are explicitly collected for reporting;
+                // keep them checked after every scan so exporting does not require
+                // hunting them down again.
+                if (item.Source == AppSource.Manual) row.IsCollectorSelected = true;
                 if (_hiddenKeys.Count > 0)
                 {
                     row.IsHidden = _hiddenKeys.Contains(row.Key)
@@ -888,12 +1031,13 @@ public sealed class MainViewModel : INotifyPropertyChanged
             File.WriteAllText(jsonPath, JsonSerializer.Serialize(payload, JsonUtil.Indented), new UTF8Encoding(false));
 
             var csv = new StringBuilder();
-            csv.AppendLine("name,version,publisher,source,install_path,install_path_pattern,portable,matched,severity,score,decision,mark,tags");
+            csv.AppendLine("name,version,publisher,source,install_path,install_path_pattern,main_exe,uninstall_path,portable,matched,severity,score,decision,mark,tags");
             foreach (var r in rows)
             {
                 csv.AppendLine(string.Join(',',
                     Csv(r.Name), Csv(r.Version), Csv(r.Publisher), Csv(r.SourceText), Csv(r.SourcePath),
                     Csv(TextNormalizer.GeneralizeUserPath(r.SourcePath)),
+                    Csv(r.Item.MainExe), Csv(r.Item.UninstallString),
                     r.Item.IsPortable ? "1" : "0", Csv(r.MatchedName), r.Severity, r.Item.Match.Score,
                     Csv(r.Item.Match.Decision.ToString()), Csv(r.CollectorLabelText),
                     Csv(string.Join(" #", r.ManualTags))));

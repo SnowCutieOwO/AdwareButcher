@@ -129,7 +129,12 @@ public sealed class PortableScanner
                 if (depth > maxDepth) continue;
                 if (IsSystemDirectory(dir)) continue;
                 if (IsUnderAny(dir, excluded)) continue;
-                if (IsUnderAny(dir, installed)) continue;
+                // A folder the user explicitly added is authoritative: do not let a
+                // registry entry for the same directory hide portable apps and their
+                // uninstallers inside it.
+                bool manualDir = IsUnderAny(dir, manual);
+                bool explicitDir = IsUnderAny(dir, lenientRoots);
+                if (!manualDir && !explicitDir && IsUnderAny(dir, installed)) continue;
 
                 List<string> exes;
                 try
@@ -141,8 +146,6 @@ public sealed class PortableScanner
                 catch { exes = new List<string>(); }
 
                 totalFiles += exes.Count;
-                bool manualDir = IsUnderAny(dir, manual);
-                bool explicitDir = IsUnderAny(dir, lenientRoots);
                 bool keywordHit = FolderKeywordExtractor.Matches(
                     Path.GetFileName(dir.TrimEnd('\\')), keywords);
                 // Folder-name mode still walks the tree, but it only spends PE/signature
@@ -153,7 +156,9 @@ public sealed class PortableScanner
                 if (evaluate && exes.Count > 0)
                 {
                     var candidate = EvaluateDirectory(
-                        dir, exes, verifySignatures, cancellationToken, explicitDir || manualDir || keywordHit);
+                        dir, exes, verifySignatures, cancellationToken,
+                        lenient: explicitDir || manualDir || keywordHit,
+                        searchParentUninstaller: explicitDir || manualDir);
                     if (candidate is not null)
                     {
                         if (manualDir) candidate.Raw["portableManualRoot"] = "true";
@@ -175,7 +180,10 @@ public sealed class PortableScanner
                     {
                         cancellationToken.ThrowIfCancellationRequested();
                         string name = Path.GetFileName(sub);
-                        if (SkipDirectoryNames.Contains(name)) continue;
+                        // Under a user-specified root, names such as "bin" or "plugins"
+                        // are normal application layout; only the OS directories are
+                        // still filtered out by IsSystemDirectory below.
+                        if (!manualDir && SkipDirectoryNames.Contains(name)) continue;
                         try
                         {
                             var attributes = File.GetAttributes(sub);
@@ -204,7 +212,8 @@ public sealed class PortableScanner
     }
 
     private static ScanItem? EvaluateDirectory(
-        string dir, List<string> exes, bool verifySignatures, CancellationToken cancellationToken, bool lenient)
+        string dir, List<string> exes, bool verifySignatures, CancellationToken cancellationToken,
+        bool lenient, bool searchParentUninstaller = false)
     {
         string dirName = Path.GetFileName(dir.TrimEnd('\\'));
         if (string.IsNullOrWhiteSpace(dirName)) dirName = dir;
@@ -220,9 +229,17 @@ public sealed class PortableScanner
             cancellationToken.ThrowIfCancellationRequested();
             string name = Path.GetFileNameWithoutExtension(exe);
             if (SkipFilePrefixes.Any(p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase))) continue;
-            if (IsInstallerExeName(name)) continue;
-            if (name.EndsWith("update", StringComparison.OrdinalIgnoreCase)
-                || name.EndsWith("updater", StringComparison.OrdinalIgnoreCase)) continue;
+            bool installerName = IsInstallerExeName(name)
+                || name.StartsWith("setup", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith("install", StringComparison.OrdinalIgnoreCase);
+            // Never pick an uninstaller as the application's main executable.
+            if (IsUninstallerExeName(name)) continue;
+            if (!lenient && (installerName
+                || name.EndsWith("update", StringComparison.OrdinalIgnoreCase)
+                || name.EndsWith("updater", StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
 
             long size;
             try { size = new FileInfo(exe).Length; } catch { continue; }
@@ -236,6 +253,9 @@ public sealed class PortableScanner
             if (!string.IsNullOrWhiteSpace(pe.FileDescription)) score += 1;
             if (size > 1_000_000) score += 1;
             if (!string.IsNullOrWhiteSpace(pe.OriginalFilename)) score += 1;
+            // In an explicitly added folder an installer is allowed as a last resort,
+            // but a real app exe still wins over setup/install stubs.
+            if (installerName) score -= 5;
 
             if (score > bestScore || (score == bestScore && size > bestSize))
             {
@@ -298,9 +318,24 @@ public sealed class PortableScanner
         }
         catch { /* ignore */ }
 
-        bool hasUninstaller = HasUninstaller(dir);
+        string? uninstaller = FindUninstaller(dir);
+        // A user-specified folder often keeps its uninstaller one level above the
+        // actual program directory (for example Vendor\App\App.exe +
+        // Vendor\unins000.exe). Only look one level up for explicit/manual roots,
+        // where the user declared that the whole tree belongs together.
+        if (uninstaller is null && searchParentUninstaller)
+        {
+            try
+            {
+                string? parent = Path.GetDirectoryName(dir.TrimEnd('\\'));
+                if (!string.IsNullOrWhiteSpace(parent) && parent.Length > 3)
+                    uninstaller = FindUninstaller(parent);
+            }
+            catch { /* ignore */ }
+        }
+        bool hasUninstaller = uninstaller is not null;
         var overlay = PeOverlayReader.Inspect(bestExe);
-        if (LooksLikeInstallerBundle(bestExe, bestPe, overlay, fileCount, hasConfig, hasVersionInfo))
+        if (!lenient && LooksLikeInstallerBundle(bestExe, bestPe, overlay, fileCount, hasConfig, hasVersionInfo))
         {
             return null;
         }
@@ -323,6 +358,7 @@ public sealed class PortableScanner
             Publisher = TextNormalizer.CleanString(publisher, 300),
             InstallLocation = dir,
             MainExe = bestExe,
+            UninstallString = string.IsNullOrWhiteSpace(uninstaller) ? null : "\"" + uninstaller + "\"",
             Signed = signature.HasSignature,
             SignatureStatus = signature.Status,
             CertThumbprint = signature.Thumbprint,
@@ -342,6 +378,7 @@ public sealed class PortableScanner
         item.Raw["portableHasUninstaller"] = hasUninstaller ? "true" : "false";
         item.Raw["portableHasVersionInfo"] = hasVersionInfo ? "true" : "false";
         item.Raw["portableExeCount"] = plausibleCount.ToString();
+        if (!string.IsNullOrWhiteSpace(uninstaller)) item.Raw["portableUninstaller"] = uninstaller;
         return item;
     }
 
@@ -411,20 +448,39 @@ public sealed class PortableScanner
         return false;
     }
 
-    private static bool HasUninstaller(string dir)
+    private static bool IsUninstallerExeName(string name)
+    {
+        string n = name.ToLowerInvariant();
+        return n.StartsWith("unins", StringComparison.Ordinal)
+            || n.StartsWith("uninstall", StringComparison.Ordinal)
+            || n.StartsWith("uninst", StringComparison.Ordinal)
+            || n.Contains("卸载", StringComparison.Ordinal)
+            || n.Contains("uninstall", StringComparison.Ordinal);
+    }
+
+    /// <summary>Finds the uninstall entry shipped inside a portable/green folder.</summary>
+    private static string? FindUninstaller(string dir)
     {
         try
         {
-            foreach (string file in Directory.EnumerateFiles(dir, "*.exe", SearchOption.TopDirectoryOnly))
+            string? fallback = null;
+            foreach (string file in Directory.EnumerateFiles(dir, "*.exe", SearchOption.TopDirectoryOnly)
+                         .Take(500))
             {
                 string name = Path.GetFileName(file);
-                if (name.StartsWith("unins", StringComparison.OrdinalIgnoreCase)
-                    || name.StartsWith("uninstall", StringComparison.OrdinalIgnoreCase))
-                    return true;
+                if (!IsUninstallerExeName(name)) continue;
+                if (name.StartsWith("uninstall", StringComparison.OrdinalIgnoreCase)
+                    || name.StartsWith("unins", StringComparison.OrdinalIgnoreCase)
+                    || name.Contains("卸载", StringComparison.Ordinal))
+                {
+                    return file;
+                }
+                fallback ??= file;
             }
+            return fallback;
         }
         catch { /* ignore */ }
-        return false;
+        return null;
     }
 
     private static bool IsWindowsOsComponent(PeInfo pe)

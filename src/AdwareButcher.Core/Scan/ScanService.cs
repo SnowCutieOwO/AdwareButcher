@@ -68,8 +68,12 @@ public sealed class ScanService
                 folderKeywords, options.PortableFolderMatchOnly);
             foreach (var item in portable)
             {
-                if (installedNames.Contains(item.NormalizedDisplayName + "|" + item.NormalizedPublisher)) continue;
-                if (HasSameInstallRoot(result.Items, item)) continue;
+                // Explicitly added roots are the user's declaration of intent and
+                // must survive registry-name/root deduplication.
+                bool manual = item.Raw.TryGetValue("portableManualRoot", out string? manualFlag)
+                    && string.Equals(manualFlag, "true", StringComparison.OrdinalIgnoreCase);
+                if (!manual && installedNames.Contains(item.NormalizedDisplayName + "|" + item.NormalizedPublisher)) continue;
+                if (!manual && HasSameInstallRoot(result.Items, item)) continue;
                 result.Items.Add(item);
             }
 
@@ -91,6 +95,29 @@ public sealed class ScanService
                         TextNormalizer.FolderNameFromPath(item.InstallLocation), folderKeywords)) continue;
                 if (HasSameInstallRoot(result.Items, item)) continue;
                 result.Items.Add(item);
+            }
+        }
+
+        // 2c. Manually entered entries: user picked the main executable and its
+        // uninstall entry. They live in local state and are injected on every scan.
+        if (options.IncludeManualEntries && !cancellationToken.IsCancellationRequested)
+        {
+            try
+            {
+                using var local = new LocalDatabase();
+                foreach (var manual in local.GetManualScanEntries())
+                {
+                    string? exe = manual.MainExe;
+                    if (!string.IsNullOrWhiteSpace(exe)
+                        && result.Items.Any(i => i.Source == AppSource.Manual
+                            && string.Equals(i.MainExe, exe, StringComparison.OrdinalIgnoreCase)))
+                        continue;
+                    result.Items.Add(manual);
+                }
+            }
+            catch
+            {
+                // A broken local database must not prevent the normal scan.
             }
         }
 
@@ -171,6 +198,10 @@ public sealed class ScanService
             foreach (var child in portables)
             {
                 if (ReferenceEquals(parent, child) || remove.Contains(child)) continue;
+                // A manually selected folder is never silently collapsed into a
+                // parent candidate.
+                if (child.Raw.TryGetValue("portableManualRoot", out string? manualFlag)
+                    && string.Equals(manualFlag, "true", StringComparison.OrdinalIgnoreCase)) continue;
                 string path = TextNormalizer.NormalizePath(child.EffectiveInstallRoot!).TrimEnd('\\');
                 if (path.Length > root.Length && path.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase))
                     remove.Add(child);
