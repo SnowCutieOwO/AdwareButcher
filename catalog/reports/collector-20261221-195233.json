@@ -1,0 +1,52 @@
+{
+  "exportedAt": "2026-12-21T19:52:33.9836635+08:00",
+  "host": "HUANSCOMPUTER",
+  "catalogVersion": "2026.12.15.1",
+  "count": 2,
+  "items": [
+    {
+      "name": "系统优化专家",
+      "version": "1.1026.1025.1009",
+      "publisher": "天津中思明达科技有限公司",
+      "source": "注册表",
+      "installPath": "C:\\Program Files (x86)\\SysoptExpert",
+      "installPathPattern": "C:\\Program Files (x86)\\SysoptExpert",
+      "mainExe": "C:\\Program Files (x86)\\SysoptExpert\\sysopt_expert_ui.exe",
+      "portable": false,
+      "matched": "GamingFlow",
+      "severity": 4,
+      "score": 91,
+      "decision": "Suggest",
+      "label": "unknown",
+      "collectorVerdict": "未知",
+      "uninstallString": "C:\\Program Files (x86)\\SysoptExpert\\uninstall.exe",
+      "certThumbprint": "da9fa8a7117756f26151d09f4aecfbd8359c30db",
+      "certSubject": "CN=天津中思明达科技有限公司, O=天津中思明达科技有限公司, S=天津市, C=CN",
+      "signed": true,
+      "signatureStatus": "Valid",
+      "tags": ["流氓软件"]
+    },
+    {
+      "name": "MouseLens",
+      "version": "1.1026.1025.920",
+      "publisher": "武汉诺沃科技有限公司",
+      "source": "注册表",
+      "installPath": "C:\\Program Files (x86)\\MouseLens",
+      "installPathPattern": "C:\\Program Files (x86)\\MouseLens",
+      "mainExe": "C:\\Program Files (x86)\\MouseLens\\mouse_lens.exe",
+      "portable": false,
+      "matched": "NameForge",
+      "severity": 4,
+      "score": 85,
+      "decision": "Suggest",
+      "label": "unknown",
+      "collectorVerdict": "未知",
+      "uninstallString": "C:\\Program Files (x86)\\MouseLens\\uninstall.exe",
+      "certThumbprint": "e517baed8eca68e5261f4d834eb0ff3dbf12f446",
+      "certSubject": "CN=武汉诺沃网络科技有限公司, O=武汉诺沃网络科技有限公司, L=武汉市, S=湖北省, C=CN",
+      "signed": true,
+      "signatureStatus": "Valid",
+      "tags": ["流氓软件"]
+    }
+  ]
+}

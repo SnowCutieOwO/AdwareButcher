@@ -90,6 +90,14 @@ git push origin v0.1.0
    - 找不到卸载器、但安装目录存在时，整目录移入隔离区，并导出注册表备份；
 5. 启动时会自动从已配置的 feed 检查一次标签库更新，校验 SHA-256/签名后替换本地库；也可随时点“更新标签库”手动重试。
 
+清理器还支持**嗅探式查杀**：点“嗅探目录”并选择一个或多个文件夹，程序会递归检查其中的可执行文件，
+用标签库里的产品名、公司名、文件名、目录名、证书、路径等指纹进行匹配；命中的建议卸载/候选条目会
+直接加入扫描列表（来源显示为“嗅探”），并显示匹配到的“数据库标签”。选择的目录会记在本机，
+之后的普通扫描也会自动对它们做嗅探，方便持续盯住下载目录、安装包目录或 D 盘软件目录。
+
+“数据库标签”列显示的是采集报告中给该软件标注的标签（如 `流氓软件`、`捆绑软件`、`小鸟壁纸`），
+来自标签库的 `tag` / `software_tag` 表，会随标签库更新下发；它和手工填写的本地标签是两套数据。
+
 便携识别默认使用**文件夹名匹配**：只检查“目录名出现在标签库指纹里”的文件夹
 （如报告里的 `360huabao`、`LuDaShi`），不再全盘遍历所有 exe。这样速度快、安装包
 误报少；没入库的新软件不会自动出现，需要先人工指定目录或加规则。
@@ -172,6 +180,7 @@ v0.1.2 起内置官方 feed 默认地址，首次启动会自动检查更新，�
 
 ```text
 AdwareButcher.Cli scan [--no-portable] [--no-shortcuts] [--portable-full] [--portable-root 目录] [--no-signature] [--no-save] [--limit N] [--json 文件]
+AdwareButcher.Cli sniff <目录> [更多目录] [--no-signature]
 AdwareButcher.Cli db
 AdwareButcher.Cli feed <manifest URL>
 AdwareButcher.Cli update [--manifest URL] [--allow-unsigned]

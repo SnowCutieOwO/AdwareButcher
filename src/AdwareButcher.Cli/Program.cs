@@ -33,6 +33,7 @@ internal static class Program
                 "update" => RunUpdate(args.Skip(1).ToArray()),
                 "feed" => RunSetFeed(args.Skip(1).ToArray()),
                 "import" => RunImport(args.Skip(1).ToArray()),
+                "sniff" => RunSniff(args.Skip(1).ToArray()),
                 "selftest" => RunSelfTest(),
                 _ => Unknown(args[0]),
             };
@@ -146,6 +147,51 @@ internal static class Program
             Console.WriteLine($"已导出 JSON：{jsonPath}");
         }
 
+        return 0;
+    }
+
+    private static int RunSniff(string[] args)
+    {
+        var roots = new List<string>();
+        bool verify = true;
+        for (int i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--no-signature":
+                    verify = false;
+                    break;
+                default:
+                    if (args[i].StartsWith("--", StringComparison.Ordinal))
+                    {
+                        Console.Error.WriteLine($"未知参数：{args[i]}");
+                        return 1;
+                    }
+                    roots.Add(args[i]);
+                    break;
+            }
+        }
+        if (roots.Count == 0)
+        {
+            Console.Error.WriteLine("用法：AdwareButcher.Cli sniff <目录> [更多目录] [--no-signature]");
+            return 1;
+        }
+
+        using var cts = new CancellationTokenSource();
+        ConsoleCancelEventHandler handler = (_, e) =>
+        {
+            e.Cancel = true;
+            cts.Cancel();
+        };
+        Console.CancelKeyPress += handler;
+
+        var progress = new Progress<ScanProgress>(p => Console.WriteLine($"  [{p.Phase}] {p.Message}"));
+        var snapshot = SniffService.LoadCatalog(out string version);
+        var items = new SniffService().Sniff(roots, progress, cts.Token, verify, snapshot);
+        Console.CancelKeyPress -= handler;
+
+        var result = new ScanResult { CatalogVersion = version, Items = items };
+        PrintTable(result);
         return 0;
     }
 
@@ -507,6 +553,8 @@ internal static class Program
             if (item.Match.Decision is MatchDecision.Suggest or MatchDecision.Candidate)
             {
                 Console.WriteLine($"         命中：{item.Match.SoftwareName}");
+                if (item.Match.Tags.Count > 0)
+                    Console.WriteLine($"          标签：{string.Join(" / ", item.Match.Tags)}");
                 foreach (var evidence in item.Match.Evidence.Take(3))
                 {
                     Console.WriteLine($"           - {evidence.Note}");

@@ -111,6 +111,43 @@ public sealed class CatalogDatabase : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Attaches a free-text tag from a collector report to a software entry. Tags are
+    /// matched case-insensitively by display text, so the same label is shared by many
+    /// programs instead of creating one tag row per report.
+    /// </summary>
+    public bool AddSoftwareTag(string softwareId, string displayName)
+    {
+        string? cleaned = TextNormalizer.CleanString(displayName, 64);
+        if (cleaned is null) return false;
+        string display = cleaned.Trim();
+        if (display.Length == 0) return false;
+
+        string? tagId = _db.Scalar<string>(
+            "SELECT id FROM tag WHERE display_name=@d COLLATE NOCASE LIMIT 1", ("@d", display));
+        if (string.IsNullOrEmpty(tagId))
+        {
+            tagId = IdGen.New("tg_");
+            _db.Execute("""
+                INSERT INTO tag(id,name,display_name,description,severity,color)
+                VALUES(@id,@name,@display,NULL,1,NULL)
+                """,
+                ("@id", tagId), ("@name", "collector:" + tagId), ("@display", display));
+        }
+
+        long existing = _db.Scalar<long>(
+            "SELECT COUNT(*) FROM software_tag WHERE software_id=@s AND tag_id=@t",
+            ("@s", softwareId), ("@t", tagId));
+        if (existing > 0) return false;
+
+        _db.Execute("""
+            INSERT INTO software_tag(software_id,tag_id,confidence,note)
+            VALUES(@s,@t,70,'collector report')
+            """,
+            ("@s", softwareId), ("@t", tagId));
+        return true;
+    }
+
     public void SetCatalogVersion(string version)
     {
         string now = IdGen.NowIso();

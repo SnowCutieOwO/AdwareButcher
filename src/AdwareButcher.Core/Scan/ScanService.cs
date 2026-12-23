@@ -121,6 +121,25 @@ public sealed class ScanService
             }
         }
 
+        // 2d. Proactive "sniffing" of user-chosen directories. Only catalog-matched
+        // programs are kept; unmatched files stay out of the scan list.
+        if (options.SniffRoots.Count > 0 && !cancellationToken.IsCancellationRequested)
+        {
+            var sniffed = new SniffService().Sniff(
+                options.SniffRoots, progress, cancellationToken, options.VerifySignatures, snapshot);
+            foreach (var item in sniffed)
+            {
+                // Sniff hits are individual executables, so several matches may live in
+                // the same folder (e.g. two installers in Downloads). Dedupe by exe,
+                // not by folder.
+                bool duplicate = !string.IsNullOrWhiteSpace(item.MainExe)
+                    ? result.Items.Any(i => string.Equals(i.MainExe, item.MainExe, StringComparison.OrdinalIgnoreCase))
+                    : HasSameInstallRoot(result.Items, item);
+                if (duplicate) continue;
+                result.Items.Add(item);
+            }
+        }
+
         // A suite often yields both the parent folder and a sub-folder (Fix, Bin,
         // an inner app). Keep the parent and drop the nested duplicate.
         result.Items = RemoveNestedPortable(result.Items);
@@ -202,6 +221,9 @@ public sealed class ScanService
                 // parent candidate.
                 if (child.Raw.TryGetValue("portableManualRoot", out string? manualFlag)
                     && string.Equals(manualFlag, "true", StringComparison.OrdinalIgnoreCase)) continue;
+                // Sniff results are explicit per-exe catalog matches; never collapse them.
+                if (child.Raw.TryGetValue("sniffed", out string? sniffFlag)
+                    && string.Equals(sniffFlag, "true", StringComparison.OrdinalIgnoreCase)) continue;
                 string path = TextNormalizer.NormalizePath(child.EffectiveInstallRoot!).TrimEnd('\\');
                 if (path.Length > root.Length && path.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase))
                     remove.Add(child);

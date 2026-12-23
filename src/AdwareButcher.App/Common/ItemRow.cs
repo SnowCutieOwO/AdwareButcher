@@ -80,6 +80,11 @@ public sealed class ItemRow : INotifyPropertyChanged
 
     public bool IsManualEntry => Item.Source == AppSource.Manual;
 
+    /// <summary>True when the entry came from a directory sniffing pass.</summary>
+    public bool IsSniffed =>
+        Item.Raw.TryGetValue("sniffed", out string? sniffed)
+        && string.Equals(sniffed, "true", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>True when the user explicitly added this folder as a portable root.</summary>
     public bool IsManuallyAdded { get; }
 
@@ -101,11 +106,11 @@ public sealed class ItemRow : INotifyPropertyChanged
     /// </summary>
     public bool IsVerifiedPortable =>
         Item.IsPortable
-        && (IsManuallyAdded || (!HasUninstaller && PortableConfidence >= 0.60));
+        && (IsManuallyAdded || IsSniffed || (!HasUninstaller && PortableConfidence >= 0.60));
 
     /// <summary>Unconfirmed portable folders — but never folders that carry an uninstaller
     /// (those are installed software, just registered somewhere we could not read).</summary>
-    public bool IsCleanupCandidate => Item.IsPortable && !IsVerifiedPortable && !HasUninstaller;
+    public bool IsCleanupCandidate => Item.IsPortable && !IsVerifiedPortable && !HasUninstaller && !IsSniffed;
 
     public string ConfidenceText => Item.IsPortable ? (PortableConfidence * 100).ToString("0") + "%" : "";
 
@@ -136,7 +141,9 @@ public sealed class ItemRow : INotifyPropertyChanged
         }
     }
 
-    public string TypeText => IsManuallyAdded
+    public string TypeText => IsSniffed
+        ? (HasUninstaller ? "嗅探·带卸载" : "嗅探命中")
+        : IsManuallyAdded
         ? "手动便携"
         : IsManualEntry
             ? "手动录入"
@@ -144,7 +151,9 @@ public sealed class ItemRow : INotifyPropertyChanged
             ? (IsVerifiedPortable ? "便携版" : "待确认便携")
             : "安装版";
 
-    public string SourceText => Item.Source switch
+    public string SourceText => Item.Source == AppSource.Portable && IsSniffed
+        ? "嗅探"
+        : Item.Source switch
     {
         AppSource.Registry => "注册表",
         AppSource.Msi => "MSI",
@@ -180,6 +189,7 @@ public sealed class ItemRow : INotifyPropertyChanged
                 parts.Add("类型：" + TypeText);
             }
             if (ManualTags.Count > 0) parts.Add("#" + string.Join(" #", ManualTags));
+            if (Item.Match.Tags.Count > 0) parts.Add("库标签：" + string.Join(" / ", Item.Match.Tags));
             return string.Join("   ·   ", parts);
         }
     }
@@ -208,7 +218,11 @@ public sealed class ItemRow : INotifyPropertyChanged
     /// <summary>The cleaner only lists confirmed rogue software that is portable.</summary>
     public bool IsCleanerCandidate => Item.Match.Decision == MatchDecision.Suggest && IsVerifiedPortable;
 
-    public string SearchBlob => string.Join(' ', Name, Publisher, Version, SourcePath, TypeText, MatchedName, string.Join(' ', ManualTags));
+    public string CatalogTagsText =>
+        TextNormalizer.SanitizeUtf16(string.Join(" / ", Item.Match.Tags));
+
+    public string SearchBlob => string.Join(' ', Name, Publisher, Version, SourcePath, TypeText, MatchedName,
+        string.Join(' ', ManualTags), string.Join(' ', Item.Match.Tags));
 
     public List<string> ManualTags { get; } = new();
 

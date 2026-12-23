@@ -1,0 +1,52 @@
+{
+  "exportedAt": "2026-12-22T14:57:32.0321532+08:00",
+  "host": "LAPTOP-6D6TJNLJ",
+  "catalogVersion": "2026.12.15.1",
+  "count": 2,
+  "items": [
+    {
+      "name": "大文件清理",
+      "version": "1.8426.1300.1218",
+      "publisher": "北京创想界科技有限公司",
+      "source": "注册表",
+      "installPath": "C:\\Program Files (x86)\\LargeFileClean",
+      "installPathPattern": "C:\\Program Files (x86)\\LargeFileClean",
+      "mainExe": "C:\\Program Files (x86)\\LargeFileClean\\LargeFileClean.exe",
+      "portable": false,
+      "matched": "",
+      "severity": 4,
+      "score": 0,
+      "decision": "None",
+      "label": "rogue",
+      "collectorVerdict": "流氓",
+      "uninstallString": "C:\\Program Files (x86)\\LargeFileClean\\uninst.exe",
+      "certThumbprint": "75fff0fb34019f9ea8431de6dbcc9871c10007ac",
+      "certSubject": "CN=北京创想界科技有限公司, O=北京创想界科技有限公司, S=北京市, C=CN, SERIALNUMBER=91110105MADAHY0R62, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.1=朝阳区, OID.1.3.6.1.4.1.311.60.2.1.2=北京市, OID.1.3.6.1.4.1.311.60.2.1.3=CN",
+      "signed": true,
+      "signatureStatus": "Valid",
+      "tags": ["流氓软件"]
+    },
+    {
+      "name": "年糕壁纸",
+      "version": "3.1126.2835.1113",
+      "publisher": "成都盈畅时代文化传播有限公司",
+      "source": "注册表",
+      "installPath": "C:\\Program Files (x86)\\BirdWallpaper",
+      "installPathPattern": "C:\\Program Files (x86)\\BirdWallpaper",
+      "mainExe": "C:\\Program Files (x86)\\BirdWallpaper\\birdwp.exe",
+      "portable": false,
+      "matched": "",
+      "severity": 4,
+      "score": 0,
+      "decision": "None",
+      "label": "rogue",
+      "collectorVerdict": "流氓",
+      "uninstallString": "C:\\Program Files (x86)\\BirdWallpaper\\Uninstall.exe",
+      "certThumbprint": "f45c12514d53e6d9fd3c7aa89496fad0f392456a",
+      "certSubject": "CN=成都盈畅时代文化传播有限公司, O=成都盈畅时代文化传播有限公司, L=成都市, S=四川省, C=CN, SERIALNUMBER=91510100MAC8UQ3N8F, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.1=成都高新技术产业开发区, OID.1.3.6.1.4.1.311.60.2.1.2=四川省, OID.1.3.6.1.4.1.311.60.2.1.3=CN",
+      "signed": true,
+      "signatureStatus": "Valid",
+      "tags": ["流氓软件","捆绑软件","小鸟壁纸"]
+    }
+  ]
+}
