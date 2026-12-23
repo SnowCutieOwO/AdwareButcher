@@ -1,0 +1,30 @@
+{
+  "exportedAt": "2026-12-17T13:11:34.5296902+08:00",
+  "host": "LAPTOP-IQP3CIOV",
+  "catalogVersion": "2026.12.15.1",
+  "count": 1,
+  "items": [
+    {
+      "name": "联想应用商店",
+      "version": "10.0.1030.1210",
+      "publisher": "北京神奇工场科技有限公司",
+      "source": "注册表",
+      "installPath": "C:\\Program Files (x86)\\Lenovo\\LeAppStore",
+      "installPathPattern": "C:\\Program Files (x86)\\Lenovo\\LeAppStore",
+      "mainExe": "C:\\Program Files (x86)\\Lenovo\\LeAppStore\\LenovoAppStore.exe",
+      "portable": false,
+      "matched": "",
+      "severity": 3,
+      "score": 0,
+      "decision": "None",
+      "label": "rogue",
+      "collectorVerdict": "未知",
+      "uninstallString": "\"C:\\Program Files (x86)\\Lenovo\\LeAppStore\\StoreUninstaller.exe\"",
+      "certThumbprint": "9e8898a6df98c4f8ef92d8d8076bd40c7e444bf8",
+      "certSubject": "CN=Lenovo (Beijing) Limited, O=Lenovo (Beijing) Limited, S=Beijing, C=CN",
+      "signed": true,
+      "signatureStatus": "Valid",
+      "tags": ["联想","预装软件","捆绑软件"]
+    }
+  ]
+}

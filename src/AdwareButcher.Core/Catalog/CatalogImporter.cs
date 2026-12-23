@@ -94,6 +94,14 @@ public static class CatalogImporter
             string softwareId = catalog.UpsertSoftware(name, severity, source: origin);
             imported++;
 
+            foreach (string tag in GetStrings(item, "tags")
+                         .Select(t => t.Trim())
+                         .Where(t => t.Length > 0)
+                         .Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                catalog.AddSoftwareTag(softwareId, tag);
+            }
+
             if (catalog.AddFingerprint(softwareId, "display_name_norm",
                     TextNormalizer.NormalizeName(name), "exact", 70, "收集器：程序名")) fingerprints++;
 

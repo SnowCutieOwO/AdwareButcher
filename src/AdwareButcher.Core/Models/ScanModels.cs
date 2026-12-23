@@ -39,6 +39,8 @@ public sealed class ScanOptions
     public List<string> ExtraPortableRoots { get; set; } = new();
     public List<string> ManualPortableRoots { get; set; } = new();
     public List<string> ExcludedPortableDirs { get; set; } = new();
+    /// <summary>Directories searched proactively for catalog matches (sniffing).</summary>
+    public List<string> SniffRoots { get; set; } = new();
     public int MaxItems { get; set; } = 6000;
 }
 
@@ -148,6 +150,7 @@ public sealed class MatchResult
     public MatchDecision Decision { get; set; }
     public bool IsWhitelisted { get; set; }
     public string? WhitelistReason { get; set; }
+    public List<string> Tags { get; set; } = new();
     public List<MatchEvidence> Evidence { get; set; } = new();
 }
 

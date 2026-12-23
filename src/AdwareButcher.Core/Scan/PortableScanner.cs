@@ -61,7 +61,9 @@ public sealed class PortableScanner
         IReadOnlyCollection<string>? excludedDirs = null,
         IReadOnlyCollection<string>? manualRoots = null,
         IReadOnlyCollection<string>? folderKeywords = null,
-        bool requireFolderKeyword = false)
+        bool requireFolderKeyword = false,
+        bool rootsOnly = false,
+        int extraDepth = 3)
     {
         var allExtraRoots = (extraRoots ?? Array.Empty<string>())
             .Concat(manualRoots ?? Array.Empty<string>())
@@ -72,7 +74,7 @@ public sealed class PortableScanner
             .Where(k => k.Length >= 3)
             .Distinct(StringComparer.Ordinal)
             .ToList();
-        var roots = BuildRoots(allExtraRoots, requireFolderKeyword);
+        var roots = BuildRoots(allExtraRoots, requireFolderKeyword, rootsOnly, extraDepth);
         var excluded = (excludedDirs ?? Array.Empty<string>())
             .Select(TextNormalizer.NormalizePath)
             .Where(p => p.Length > 3)
@@ -98,8 +100,8 @@ public sealed class PortableScanner
         var items = new List<ScanItem>();
         var seenProducts = new HashSet<string>(StringComparer.Ordinal);
         var stopwatch = Stopwatch.StartNew();
-        int maxVisitedDirs = requireFolderKeyword ? 60000 : 18000;
-        TimeSpan maxDuration = TimeSpan.FromMinutes(requireFolderKeyword ? 8 : 4);
+        int maxVisitedDirs = rootsOnly ? 40000 : requireFolderKeyword ? 60000 : 18000;
+        TimeSpan maxDuration = TimeSpan.FromMinutes(rootsOnly ? 8 : requireFolderKeyword ? 8 : 4);
         int totalFiles = 0;
         int visitedDirs = 0;
 
@@ -535,7 +537,7 @@ public sealed class PortableScanner
     }
 
     private static List<(string Path, int MaxDepth)> BuildRoots(
-        IReadOnlyCollection<string>? extraRoots, bool deep)
+        IReadOnlyCollection<string>? extraRoots, bool deep, bool rootsOnly, int extraDepth)
     {
         var roots = new List<(string Path, int MaxDepth)>();
 
@@ -558,6 +560,15 @@ public sealed class PortableScanner
                 }
             }
             catch { /* invalid path */ }
+        }
+
+        if (rootsOnly)
+        {
+            if (extraRoots is not null)
+            {
+                foreach (string root in extraRoots) Add(root, extraDepth);
+            }
+            return roots;
         }
 
         // Classic install roots. Program Files is two levels deep so vendor folders
@@ -590,7 +601,7 @@ public sealed class PortableScanner
 
         if (extraRoots is not null)
         {
-            foreach (string root in extraRoots) Add(root, 3);
+            foreach (string root in extraRoots) Add(root, extraDepth);
         }
 
         return roots;

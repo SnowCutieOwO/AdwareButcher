@@ -17,6 +17,7 @@
                 BorderThickness="1" CornerRadius="8" Padding="12,10">
             <WrapPanel>
                 <Button Content="扫描本机" Command="{Binding ScanCommand}" Style="{StaticResource PrimaryButton}" />
+                <Button Content="嗅探目录" Command="{Binding SniffCommand}" ToolTip="{Binding SniffRootsText}" />
                 <Button Content="更新标签库" Command="{Binding UpdateCommand}" />
                 <Button Content="取消" Command="{Binding CancelCommand}" IsEnabled="{Binding IsBusy}" />
                 <Rectangle Width="1" Height="24" Fill="{StaticResource Border}" Margin="4,0,12,0" />
@@ -86,6 +87,16 @@
                                     <TextBlock Text="{Binding MatchedNameDisplay}" FontSize="11" Foreground="{StaticResource Muted}"
                                                TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="数据库标签" Width="170">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding CatalogTagsText}" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding CatalogTagsText}" />
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>

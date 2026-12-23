@@ -168,6 +168,7 @@ public sealed class MatchEngine
         result.VendorName = matched.VendorName;
         result.Category = matched.Category;
         result.Severity = matched.Severity;
+        result.Tags = matched.Tags.ToList();
         result.Score = (int)Math.Round(bestScore);
         result.Evidence = bestEvidence;
 

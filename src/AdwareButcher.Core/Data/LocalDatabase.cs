@@ -43,6 +43,12 @@ public sealed class LocalDatabase : IDisposable
                 created_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS sniff_root (
+                dir TEXT PRIMARY KEY,
+                note TEXT,
+                created_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS hidden_portable_item (
                 item_key TEXT PRIMARY KEY,
                 name TEXT,
@@ -447,6 +453,28 @@ public sealed class LocalDatabase : IDisposable
     public List<string> GetManualExcludedDirs()
     {
         return _db.Query("SELECT dir FROM manual_excluded_dir ORDER BY created_at")
+            .Select(r => r["dir"]?.ToString() ?? "")
+            .Where(d => d.Length > 0)
+            .ToList();
+    }
+
+    public void AddSniffRoot(string dir)
+    {
+        string full = System.IO.Path.GetFullPath(dir).TrimEnd('\\');
+        _db.Execute("""
+            INSERT INTO sniff_root(dir,note,created_at) VALUES(@dir,NULL,@now)
+            ON CONFLICT(dir) DO NOTHING
+            """, ("@dir", full), ("@now", IdGen.NowIso()));
+    }
+
+    public void RemoveSniffRoot(string dir)
+    {
+        _db.Execute("DELETE FROM sniff_root WHERE dir=@dir", ("@dir", dir.TrimEnd('\\')));
+    }
+
+    public List<string> GetSniffRoots()
+    {
+        return _db.Query("SELECT dir FROM sniff_root ORDER BY created_at")
             .Select(r => r["dir"]?.ToString() ?? "")
             .Where(d => d.Length > 0)
             .ToList();

@@ -13,6 +13,7 @@
                 BorderThickness="1" CornerRadius="8" Padding="12,10">
             <WrapPanel>
                 <Button Content="扫描本机" Command="{Binding ScanCommand}" Style="{StaticResource PrimaryButton}" />
+                <Button Content="嗅探目录" Command="{Binding SniffCommand}" ToolTip="{Binding SniffRootsText}" />
                 <Button Content="指定便携目录" Command="{Binding AddPortableRootCommand}" ToolTip="{Binding ExtraRootsText}" />
                 <Button Content="不识别目录" Command="{Binding AddExcludedRootCommand}" ToolTip="{Binding ExcludedRootsText}" />
                 <Button Content="手动录入" Command="{Binding AddManualEntryCommand}"
@@ -71,6 +72,16 @@
                                 <ComboBox SelectedItem="{Binding CollectorLabelText, UpdateSourceTrigger=PropertyChanged}"
                                           ItemsSource="{Binding DataContext.CollectorLabels, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                           Margin="0" Padding="4,0" Height="26" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="数据库标签" Width="170">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding CatalogTagsText}" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding CatalogTagsText}" />
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>

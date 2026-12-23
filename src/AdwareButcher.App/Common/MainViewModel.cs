@@ -36,8 +36,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private readonly RelayCommand _deleteAllPortableCommand;
     private readonly RelayCommand _addManualEntryCommand;
     private readonly RelayCommand _removeManualEntryCommand;
+    private readonly RelayCommand _sniffCommand;
     private readonly RelayCommand _diagnosticCommand;
     private readonly List<string> _manualRoots = new();
+    private readonly List<string> _sniffRoots = new();
     private readonly HashSet<string> _hiddenKeys = new(StringComparer.OrdinalIgnoreCase);
     private CancellationTokenSource? _cts;
     private bool _isBusy;
@@ -78,6 +80,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             using var db = new LocalDatabase();
             foreach (string dir in db.GetManualPortableRoots()) ExtraPortableRoots.Add(dir);
             foreach (string dir in db.GetManualExcludedDirs()) ExcludedRoots.Add(dir);
+            foreach (string dir in db.GetSniffRoots()) _sniffRoots.Add(dir);
             foreach (string key in db.GetHiddenPortableKeys()) _hiddenKeys.Add(key);
         }
         catch
@@ -97,6 +100,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _deleteAllPortableCommand = new RelayCommand(DeleteAllPortable, () => !IsBusy);
         _addManualEntryCommand = new RelayCommand(AddManualEntry, () => !IsBusy);
         _removeManualEntryCommand = new RelayCommand(RemoveManualEntry, () => !IsBusy);
+        _sniffCommand = new RelayCommand(async () => await SniffAsync(), () => !IsBusy);
         _diagnosticCommand = new RelayCommand(GenerateDiagnostic);
         SelectAllCommand = new RelayCommand(() => SetCleanerSelection(true));
         ClearSelectionCommand = new RelayCommand(() => SetCleanerSelection(false));
@@ -131,6 +135,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
         : "不识别目录：" + string.Join("；", ExcludedRoots.Take(3))
           + (ExcludedRoots.Count > 3 ? $" 等 {ExcludedRoots.Count} 个" : "");
 
+    public string SniffRootsText => _sniffRoots.Count == 0
+        ? "嗅探目录：未设置（每次扫描时自动包含已保存的目录）"
+        : "嗅探目录（每次扫描都会匹配）：" + string.Join("；", _sniffRoots.Take(3))
+          + (_sniffRoots.Count > 3 ? $" 等 {_sniffRoots.Count} 个" : "");
+
     public string CleanerHint => "清理器只显示“已确认的流氓软件 + 已验证的便携程序”；已安装软件不会混进来。";
     public string CleanupHint => "这里放的是扫描到但无法确认的便携目录（可能是安装包、下载器或组件）。勾选后点击“删除记录”即可从列表移除，下次扫描不再显示。";
     public string CollectorHint { get; private set; } =
@@ -148,6 +157,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand DeleteAllPortableCommand => _deleteAllPortableCommand;
     public ICommand AddManualEntryCommand => _addManualEntryCommand;
     public ICommand RemoveManualEntryCommand => _removeManualEntryCommand;
+    public ICommand SniffCommand => _sniffCommand;
     public ICommand DiagnosticCommand => _diagnosticCommand;
     public ICommand SelectAllCommand { get; }
     public ICommand ClearSelectionCommand { get; }
@@ -514,6 +524,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             };
             foreach (string root in ExtraPortableRoots) options.ManualPortableRoots.Add(root);
             foreach (string root in ExcludedRoots) options.ExcludedPortableDirs.Add(root);
+            foreach (string root in _sniffRoots) options.SniffRoots.Add(root);
 
             var result = await Task.Run(() => new ScanService().Scan(options, progress, _cts.Token));
             _lastResult = result;
@@ -568,6 +579,154 @@ public sealed class MainViewModel : INotifyPropertyChanged
             string? report = DiagnosticReport.WriteException(ex, "扫描");
             StatusText = "扫描失败：" + ex.Message;
             MessageBox.Show(ErrorMessage(ex.Message, report), "扫描失败", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            ProgressText = "";
+            IsBusy = false;
+            _cts?.Dispose();
+            _cts = null;
+            OnPropertyChanged(nameof(SummaryText));
+        }
+    }
+
+    /// <summary>
+    /// Picks one or more folders and immediately sniffs them for catalog matches.
+    /// The selected folders are remembered and included in later full scans too.
+    /// </summary>
+    private async Task SniffAsync()
+    {
+        if (IsBusy) return;
+        var dialog = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = "选择要嗅探的目录（按标签库匹配其中的程序）",
+            Multiselect = true,
+        };
+        if (dialog.ShowDialog() != true) return;
+
+        var folders = dialog.FolderNames
+            .Where(f => !string.IsNullOrWhiteSpace(f))
+            .Select(Path.GetFullPath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (folders.Count == 0) return;
+
+        try
+        {
+            using var db = new LocalDatabase();
+            foreach (string folder in folders)
+            {
+                if (_sniffRoots.Contains(folder, StringComparer.OrdinalIgnoreCase)) continue;
+                db.AddSniffRoot(folder);
+                _sniffRoots.Add(folder);
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ErrorMessage(ex, "保存嗅探目录"), "保存嗅探目录失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        OnPropertyChanged(nameof(SniffRootsText));
+
+        _cts = new CancellationTokenSource();
+        IsBusy = true;
+        ProgressText = "";
+        StatusText = "正在嗅探目录…";
+
+        try
+        {
+            var progress = new Progress<ScanProgress>(p =>
+            {
+                StatusText = p.Message;
+                ProgressText = p.Total > 0 ? $"{p.Current}/{p.Total}" : "";
+            });
+            bool verify = !string.Equals(
+                Environment.GetEnvironmentVariable("ADWAREBUTCHER_SKIP_SIGNATURE"), "1",
+                StringComparison.OrdinalIgnoreCase);
+
+            string catalogVersion = "";
+            try
+            {
+                using var catalog = new CatalogDatabase();
+                catalogVersion = catalog.GetInfo().Version;
+            }
+            catch { /* sniffing still reports matching failures through the service */ }
+
+            var found = await Task.Run(() =>
+                new SniffService().Sniff(folders, progress, _cts.Token, verify));
+
+            // Sniff hits are per-executable: a folder can contain several matched
+            // installers/apps, so dedupe by full exe path (fall back to folder only
+            // when MainExe is unknown).
+            var existingTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var row in Rows)
+            {
+                if (!string.IsNullOrWhiteSpace(row.Item.MainExe))
+                    existingTargets.Add("exe:" + TextNormalizer.NormalizePath(row.Item.MainExe));
+                else if (!string.IsNullOrWhiteSpace(row.Item.EffectiveInstallRoot))
+                    existingTargets.Add("dir:" + TextNormalizer.NormalizePath(row.Item.EffectiveInstallRoot));
+            }
+
+            var fresh = new List<ScanItem>();
+            foreach (var item in found)
+            {
+                string targetKey = !string.IsNullOrWhiteSpace(item.MainExe)
+                    ? "exe:" + TextNormalizer.NormalizePath(item.MainExe)
+                    : "dir:" + TextNormalizer.NormalizePath(item.EffectiveInstallRoot);
+                if (existingTargets.Add(targetKey)) fresh.Add(item);
+            }
+
+            Dictionary<string, List<string>> tags;
+            try
+            {
+                using var db = new LocalDatabase();
+                tags = db.GetLocalTags();
+            }
+            catch
+            {
+                tags = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            if (fresh.Count > 0)
+            {
+                _lastResult ??= new ScanResult { CatalogVersion = catalogVersion };
+                if (string.IsNullOrWhiteSpace(_lastResult.CatalogVersion))
+                    _lastResult.CatalogVersion = catalogVersion;
+
+                foreach (var item in fresh)
+                {
+                    _lastResult.Items.Add(item);
+                    string key = item.NormalizedDisplayName + "|" + item.NormalizedPublisher;
+                    tags.TryGetValue(key, out var manual);
+                    bool manuallyAdded = item.Raw.TryGetValue("portableManualRoot", out string? manualRoot)
+                        && string.Equals(manualRoot, "true", StringComparison.OrdinalIgnoreCase);
+                    var row = new ItemRow(item, manual, manuallyAdded) { ShowAll = ShowAll };
+                    if (_hiddenKeys.Count > 0)
+                    {
+                        row.IsHidden = _hiddenKeys.Contains(row.Key)
+                            || _hiddenKeys.Contains(TextNormalizer.NormalizePath(item.EffectiveInstallRoot ?? ""));
+                    }
+                    Rows.Add(row);
+                }
+                RowsView.Refresh();
+                CollectorView.Refresh();
+                CleanupView.Refresh();
+                OnPropertyChanged(nameof(SummaryText));
+            }
+
+            int suggest = found.Count(i => i.Match.Decision == MatchDecision.Suggest);
+            StatusText = found.Count == 0
+                ? "嗅探完成：未发现与标签库匹配的程序。"
+                : $"嗅探完成：匹配 {found.Count} 项（建议卸载 {suggest}），新增 {fresh.Count} 项。";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "嗅探已取消。";
+        }
+        catch (Exception ex)
+        {
+            string? report = DiagnosticReport.WriteException(ex, "嗅探目录");
+            StatusText = "嗅探失败：" + ex.Message;
+            MessageBox.Show(ErrorMessage(ex.Message, report), "嗅探失败", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {

@@ -1,0 +1,30 @@
+{
+  "exportedAt": "2026-12-17T21:06:10.3604517+08:00",
+  "host": "日天",
+  "catalogVersion": "2026.12.15.1",
+  "count": 1,
+  "items": [
+    {
+      "name": "C盘清理大师",
+      "version": "1.7326.1375.1103",
+      "publisher": "成都赤侠信息科技有限公司",
+      "source": "注册表",
+      "installPath": "C:\\Program Files (x86)\\SysCleaner",
+      "installPathPattern": "C:\\Program Files (x86)\\SysCleaner",
+      "mainExe": "C:\\Program Files (x86)\\SysCleaner\\SysCleaner.exe",
+      "portable": false,
+      "matched": "Windows电脑瘦身",
+      "severity": 4,
+      "score": 40,
+      "decision": "None",
+      "label": "unknown",
+      "collectorVerdict": "未知",
+      "uninstallString": "C:\\Program Files (x86)\\SysCleaner\\uninst.exe",
+      "certThumbprint": "8c31fb6c91151918074a47d581070c83d444ca07",
+      "certSubject": "CN=成都赤侠信息科技有限公司, O=成都赤侠信息科技有限公司, L=成都市, S=四川省, C=CN, SERIALNUMBER=91510100MABTJENYXY, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.1=成都高新技术产业开发区, OID.1.3.6.1.4.1.311.60.2.1.2=四川省, OID.1.3.6.1.4.1.311.60.2.1.3=CN",
+      "signed": true,
+      "signatureStatus": "Valid",
+      "tags": ["流氓软件"]
+    }
+  ]
+}
