@@ -24,7 +24,7 @@
       "certSubject": "CN=深圳市象塔科技有限公司, OU=IT Dept, O=深圳市象塔科技有限公司, L=Shenzhen, S=Guangdong, C=CN",
       "signed": true,
       "signatureStatus": "Valid",
-      "tags": []
+      "tags": ["山寨谷歌浏览器","捆绑软件"]
     },
     {
       "name": "Win解压缩",
@@ -36,7 +36,7 @@
       "mainExe": "D:\\LenovoSoftstore\\Install\\Winjieyasuo_jizhiyasuoshifangkongjian\\wincompress\\wpmain.exe",
       "portable": false,
       "matched": "",
-      "severity": 0,
+      "severity": 4,
       "score": 0,
       "decision": "None",
       "label": "unknown",
@@ -46,7 +46,7 @@
       "certSubject": "CN=珠海市莫停之科技有限公司, O=珠海市莫停之科技有限公司, L=珠海市, S=广东省, C=CN, SERIALNUMBER=91440400MA7FWRMCXK, OID.1.3.6.1.4.1.311.60.2.1.1=珠海市, OID.1.3.6.1.4.1.311.60.2.1.2=广东省, OID.1.3.6.1.4.1.311.60.2.1.3=CN, OID.2.5.4.15=Private Organization",
       "signed": true,
       "signatureStatus": "Valid",
-      "tags": []
+      "tags": ["流氓软件"]
     },
     {
       "name": "联想应用商店",
@@ -58,7 +58,7 @@
       "mainExe": "C:\\Program Files (x86)\\Lenovo\\LeAppStore\\LenovoAppStore.exe",
       "portable": false,
       "matched": "",
-      "severity": 0,
+      "severity": 4,
       "score": 0,
       "decision": "None",
       "label": "unknown",
@@ -68,7 +68,7 @@
       "certSubject": "CN=Lenovo (Beijing) Limited, O=Lenovo (Beijing) Limited, S=Beijing, C=CN",
       "signed": true,
       "signatureStatus": "Valid",
-      "tags": []
+      "tags": ["捆绑软件","预装软件","联想"]
     },
     {
       "name": "联想浏览器(原厂认证，极速体验)",
@@ -80,7 +80,7 @@
       "mainExe": "C:\\Program Files (x86)\\Lenovo\\SLBrowser\\SLBrowser.exe",
       "portable": false,
       "matched": "",
-      "severity": 0,
+      "severity": 2,
       "score": 0,
       "decision": "None",
       "label": "unknown",
@@ -90,7 +90,7 @@
       "certSubject": "CN=Lenovo (Beijing) Limited, O=Lenovo (Beijing) Limited, S=Beijing, C=CN",
       "signed": true,
       "signatureStatus": "Valid",
-      "tags": []
+      "tags": ["预装软件","联想"]
     }
   ]
 }
