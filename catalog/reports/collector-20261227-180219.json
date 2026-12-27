@@ -14,17 +14,17 @@
       "mainExe": "C:\\Program Files (x86)\\MGWPPCC\\mgwpperdant.exe",
       "portable": false,
       "matched": "",
-      "severity": 0,
+      "severity": 4,
       "score": 0,
       "decision": "None",
-      "label": "unknown",
+      "label": "rogue",
       "collectorVerdict": "未知",
       "uninstallString": "C:\\Program Files (x86)\\MGWPPCC\\uninst.exe",
       "certThumbprint": "3e018a2de783efb6e4051b305d44f7116a142134",
       "certSubject": "CN=\"Hunan Mgtv.com Interactive Entertainment Media Co., Ltd.\", O=\"Hunan Mgtv.com Interactive Entertainment Media Co., Ltd.\", L=Changsha, S=Hunan, C=CN",
       "signed": true,
       "signatureStatus": "Valid",
-      "tags": []
+      "tags": ["捆绑软件","流氓软件"]
     }
   ]
 }

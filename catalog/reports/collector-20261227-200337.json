@@ -17,14 +17,14 @@
       "severity": 4,
       "score": 50,
       "decision": "None",
-      "label": "unknown",
+      "label": "rogue",
       "collectorVerdict": "未知",
       "uninstallString": "C:\\Program Files (x86)\\YqdWinBoost\\uninst.exe",
       "certThumbprint": "f6fc1284d1e8bef5f3a6e7711299622592d8e1b2",
       "certSubject": "CN=成都原趣盾科技有限公司, OU=IT, O=成都原趣盾科技有限公司, L=成都, S=四川, C=CN",
       "signed": true,
       "signatureStatus": "Valid",
-      "tags": []
+      "tags": ["流氓软件"]
     }
   ]
 }
