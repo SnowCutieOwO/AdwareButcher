@@ -189,7 +189,8 @@ public sealed class ItemRow : INotifyPropertyChanged
                 parts.Add("类型：" + TypeText);
             }
             if (ManualTags.Count > 0) parts.Add("#" + string.Join(" #", ManualTags));
-            if (Item.Match.Tags.Count > 0) parts.Add("库标签：" + string.Join(" / ", Item.Match.Tags));
+            if (Item.Match.Decision == MatchDecision.Suggest && Item.Match.Tags.Count > 0)
+                parts.Add("库标签：" + string.Join(" / ", Item.Match.Tags));
             return string.Join("   ·   ", parts);
         }
     }
@@ -219,10 +220,13 @@ public sealed class ItemRow : INotifyPropertyChanged
     public bool IsCleanerCandidate => Item.Match.Decision == MatchDecision.Suggest && IsVerifiedPortable;
 
     public string CatalogTagsText =>
-        TextNormalizer.SanitizeUtf16(string.Join(" / ", Item.Match.Tags));
+        Item.Match.Decision == MatchDecision.Suggest
+            ? TextNormalizer.SanitizeUtf16(string.Join(" / ", Item.Match.Tags))
+            : "";
 
     public string SearchBlob => string.Join(' ', Name, Publisher, Version, SourcePath, TypeText, MatchedName,
-        string.Join(' ', ManualTags), string.Join(' ', Item.Match.Tags));
+        string.Join(' ', ManualTags),
+        Item.Match.Decision == MatchDecision.Suggest ? string.Join(' ', Item.Match.Tags) : "");
 
     public List<string> ManualTags { get; } = new();
 

@@ -107,15 +107,17 @@ JSON 是 UTF-8（无 BOM），顶层是一个对象，`items` 是数组。下面
 | JSON 字段 | 生成的指纹 | 权重 | 说明 |
 | --- | --- | --- | --- |
 | `name` | `display_name_norm` | 70 | 规范化软件名。 |
-| `publisher` | `publisher_norm` | 40 | 规范化厂商名。 |
+| `publisher` | `publisher_norm` | 40 | 规范化厂商名；Microsoft、Google 等大型平台厂商会被跳过，不作为指纹。 |
 | `installPathPattern`（缺省时用 `installPath` 泛化） | `install_dir_glob` | 50 | 机器无关的安装目录 glob；`C:\Users\<用户名>` 会替换成 `C:\Users\*`。 |
 | 同上 | `folder_name` | 45 | 目录最后一段，作为“已知文件夹名”关键词，用于快速定位便携目录。 |
 | `mainExe` | `file_name` | 50 | 主程序文件名；`unins*.exe`、`setup*.exe` 等安装器会被跳过。 |
-| `certThumbprint` | `cert_thumbprint` | 85 | 证书指纹。 |
+| `certThumbprint` | `cert_thumbprint` | 85 | 证书指纹；Microsoft 等平台厂商的证书会被跳过，避免误报其正常组件。 |
 | `productCode` | `product_code` | 90 | MSI ProductCode。 |
 | `upgradeCode` | `upgrade_code` | 95 | MSI UpgradeCode。 |
 
 没有值的字段不会生成指纹；例如便携程序通常只有名称、目录、文件名三类。
+
+厂商和证书是**辅助证据**：匹配时必须有至少一个产品身份指纹（软件名、安装目录、目录名、文件名、MSI 代码、哈希、服务/任务或规则）同时命中，仅有“同一厂商 + 同一证书”不会判定为流氓软件。
 
 ---
 

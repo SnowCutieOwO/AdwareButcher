@@ -1,0 +1,30 @@
+{
+  "exportedAt": "2026-12-27T20:03:37.8949422+08:00",
+  "host": "史维俊",
+  "catalogVersion": "2026.12.23.2",
+  "count": 1,
+  "items": [
+    {
+      "name": "Windows优化清理大师",
+      "version": "1.0.0.1015",
+      "publisher": "成都原趣盾科技有限公司",
+      "source": "注册表",
+      "installPath": "C:\\Program Files (x86)\\YqdWinBoost",
+      "installPathPattern": "C:\\Program Files (x86)\\YqdWinBoost",
+      "mainExe": "C:\\Program Files (x86)\\YqdWinBoost\\WinBoost.exe",
+      "portable": false,
+      "matched": "Win系统性能优化",
+      "severity": 4,
+      "score": 50,
+      "decision": "None",
+      "label": "unknown",
+      "collectorVerdict": "未知",
+      "uninstallString": "C:\\Program Files (x86)\\YqdWinBoost\\uninst.exe",
+      "certThumbprint": "f6fc1284d1e8bef5f3a6e7711299622592d8e1b2",
+      "certSubject": "CN=成都原趣盾科技有限公司, OU=IT, O=成都原趣盾科技有限公司, L=成都, S=四川, C=CN",
+      "signed": true,
+      "signatureStatus": "Valid",
+      "tags": []
+    }
+  ]
+}

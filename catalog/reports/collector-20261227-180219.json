@@ -1,0 +1,30 @@
+{
+  "exportedAt": "2026-12-27T18:02:19.4786396+08:00",
+  "host": "DESKTOP-AE0DKK5",
+  "catalogVersion": "2026.12.23.2",
+  "count": 1,
+  "items": [
+    {
+      "name": "芒果壁纸",
+      "version": "2.4.8",
+      "publisher": "湖南快乐阳光互动娱乐传媒有限公司",
+      "source": "注册表",
+      "installPath": "C:\\Program Files (x86)\\MGWPPCC",
+      "installPathPattern": "C:\\Program Files (x86)\\MGWPPCC",
+      "mainExe": "C:\\Program Files (x86)\\MGWPPCC\\mgwpperdant.exe",
+      "portable": false,
+      "matched": "",
+      "severity": 0,
+      "score": 0,
+      "decision": "None",
+      "label": "unknown",
+      "collectorVerdict": "未知",
+      "uninstallString": "C:\\Program Files (x86)\\MGWPPCC\\uninst.exe",
+      "certThumbprint": "3e018a2de783efb6e4051b305d44f7116a142134",
+      "certSubject": "CN=\"Hunan Mgtv.com Interactive Entertainment Media Co., Ltd.\", O=\"Hunan Mgtv.com Interactive Entertainment Media Co., Ltd.\", L=Changsha, S=Hunan, C=CN",
+      "signed": true,
+      "signatureStatus": "Valid",
+      "tags": []
+    }
+  ]
+}

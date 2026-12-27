@@ -140,7 +140,14 @@ public sealed class MatchEngine
                 });
             }
 
+            // Publisher and certificate fingerprints answer "who signed this file", not
+            // "which product is this". A shared vendor certificate (for example the
+            // Microsoft code-signing certificate used by OfficePLUS) must never turn
+            // every signed Microsoft component into a hit on its own. Require at least
+            // one product-identifying signal (name, path, product code, binary hash,
+            // service/task, or a curated per-software rule) before a match can count.
             if (score <= 0 || evidence.Count == 0) continue;
+            if (!evidence.Any(e => IsProductIdentityEvidence(e.Field))) continue;
             if (score > bestScore || (Math.Abs(score - bestScore) < 0.01 && strong && !bestStrong))
             {
                 bestScore = score;
@@ -179,6 +186,24 @@ public sealed class MatchEngine
         else
             result.Decision = MatchDecision.None;
 
+        // Below "Candidate" the entry is not treated as a match at all. Do not carry
+        // the product name or its tags onto the scanned item, otherwise an unrelated
+        // program that merely shares a weak folder/file signal inherits the rogue
+        // software's labels and pollutes the collector view.
+        if (result.Decision == MatchDecision.None)
+        {
+            if (whitelist is not null) return BuildWhitelistResult(result, item, whitelist);
+            return new MatchResult { Decision = MatchDecision.None, Score = 0 };
+        }
+
+        // Catalog tags describe a confirmed catalogue entry. Only a "Suggest" match is
+        // strong enough to show them; a Candidate must not spread rogue-program tags
+        // onto a normal, unrelated installed application.
+        if (result.Decision != MatchDecision.Suggest)
+        {
+            result.Tags.Clear();
+        }
+
         // Vendor-wide whitelist entries (certificate/publisher) are a fallback: an exact
         // product match at Suggest level is more specific and wins. This keeps curated
         // low-priority entries (e.g. a signed Microsoft bundle partner) visible while
@@ -199,8 +224,32 @@ public sealed class MatchEngine
         _ => false,
     };
 
+    /// <summary>
+    /// Evidence kinds that identify the product itself rather than the signing vendor.
+    /// These may be combined with publisher/certificate evidence, but the latter can
+    /// never be the only reason a software entry matches.
+    /// </summary>
+    private static bool IsProductIdentityEvidence(string field) => field.ToLowerInvariant() switch
+    {
+        "publisher_norm" or "publisher" => false,
+        "cert_thumbprint" or "cert_subject" or "cert_issuer" => false,
+        "version_pattern" => false,
+        "pe_company_name" or "pe_file_description" => false,
+        "global-rule" or "portable-folder-keyword" => false,
+        _ => true,
+    };
+
     private static MatchResult BuildWhitelistResult(MatchResult result, ScanItem item, WhitelistEntry whitelist)
     {
+        // A vendor-level whitelist may fall back after a weak catalogue score. Discard
+        // every product field from that unconfirmed attempt so a whitelisted normal
+        // program never inherits the software name, severity, or tags.
+        result.SoftwareId = null;
+        result.SoftwareName = null;
+        result.VendorName = null;
+        result.Category = null;
+        result.Severity = 0;
+        result.Tags.Clear();
         result.Decision = MatchDecision.Whitelisted;
         result.IsWhitelisted = true;
         result.WhitelistReason = whitelist.Reason;
@@ -578,7 +627,16 @@ public sealed class MatchEngine
 
     private static string ExpandAndNormalizePath(string pattern)
     {
-        string expanded = Environment.ExpandEnvironmentVariables(pattern);
+        string expanded = Environment.ExpandEnvironmentVariables(pattern).Trim().Trim('"');
+        // A glob pattern such as "*\demoadware*" is relative by nature. Passing it
+        // through NormalizePath would call Path.GetFullPath, anchoring the wildcard
+        // to the program's current directory and making the pattern never match a
+        // real install path. Preserve wildcard patterns as-is (normalized for
+        // separators/case); only fully-qualified literal paths need canonicalization.
+        if (expanded.IndexOfAny(new[] { '*', '?' }) >= 0)
+        {
+            return expanded.Replace('/', '\\').TrimEnd('\\').ToLowerInvariant();
+        }
         return TextNormalizer.NormalizePath(expanded);
     }
 

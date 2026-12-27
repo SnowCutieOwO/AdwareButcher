@@ -348,6 +348,15 @@ internal static class Program
                 CertSubject = "CN=示例软件工作室",
             }, MatchDecision.Suggest, 80);
 
+            Check("仅证书+厂商不构成匹配", new ScanItem
+            {
+                DisplayName = "其他示例组件",
+                Publisher = "示例软件工作室",
+                InstallLocation = @"C:\OtherVendor\Component",
+                MainExe = @"C:\OtherVendor\Component\Component.exe",
+                CertSubject = "CN=示例软件工作室",
+            }, MatchDecision.None);
+
             Check("Microsoft 白名单", new ScanItem
             {
                 DisplayName = "Microsoft Edge",
@@ -361,6 +370,57 @@ internal static class Program
                 Publisher = "Microsoft Corporation",
                 InstallLocation = @"C:\Windows\System32",
             }, MatchDecision.None);
+
+            // Tags must only follow a confirmed (Suggest) product match. A weak
+            // file/folder hit or a Candidate must not spread catalog tags onto an
+            // unrelated program shown in the collector.
+            var weak = engine.Match(new ScanItem
+            {
+                DisplayName = "无关工具",
+                MainExe = @"C:\Other\DemoAdAssist.exe",
+                InstallLocation = @"C:\Other",
+            });
+            bool weakOk = weak.Decision == MatchDecision.None
+                          && string.IsNullOrEmpty(weak.SoftwareName)
+                          && weak.Tags.Count == 0;
+            Console.WriteLine($"{(weakOk ? "PASS" : "FAIL")}  弱匹配不携带软件名和标签: {weak.Decision} 分数 {weak.Score}");
+            if (!weakOk) failures++;
+
+            var candidateOnly = engine.Match(new ScanItem
+            {
+                DisplayName = "无关工具",
+                MainExe = @"C:\DemoAdware\DemoAdAssist.exe",
+                InstallLocation = @"C:\DemoAdware",
+            });
+            bool candidateOk = candidateOnly.Decision == MatchDecision.Candidate
+                               && candidateOnly.Tags.Count == 0;
+            Console.WriteLine($"{(candidateOk ? "PASS" : "FAIL")}  候选匹配不携带库标签: {candidateOnly.Decision} 分数 {candidateOnly.Score} 标签 {candidateOnly.Tags.Count}");
+            if (!candidateOk) failures++;
+
+            // A vendor-level whitelist can win over a sub-Candidate weak hit. That
+            // fallback must not leave the weak product's name/tags on the result.
+            var weakWhitelisted = engine.Match(new ScanItem
+            {
+                DisplayName = "Microsoft Helper",
+                MainExe = @"C:\Other\DemoAdAssist.exe",
+                InstallLocation = @"C:\Other",
+                CertSubject = "CN=Microsoft Corporation",
+            });
+            bool weakWhitelistedOk = weakWhitelisted.Decision == MatchDecision.Whitelisted
+                                     && string.IsNullOrEmpty(weakWhitelisted.SoftwareName)
+                                     && weakWhitelisted.Tags.Count == 0;
+            Console.WriteLine($"{(weakWhitelistedOk ? "PASS" : "FAIL")}  白名单回退不携带弱匹配标签: {weakWhitelisted.Decision} 标签 {weakWhitelisted.Tags.Count}");
+            if (!weakWhitelistedOk) failures++;
+
+            var confirmed = engine.Match(new ScanItem
+            {
+                DisplayName = "推广助手 Demo",
+                InstallLocation = @"C:\Tools\DemoAdware",
+                MainExe = @"C:\Tools\DemoAdware\DemoAdAssist.exe",
+            });
+            bool confirmedOk = confirmed.Decision == MatchDecision.Suggest && confirmed.Tags.Count > 0;
+            Console.WriteLine($"{(confirmedOk ? "PASS" : "FAIL")}  确认匹配保留库标签: {confirmed.Decision} 标签 {confirmed.Tags.Count}");
+            if (!confirmedOk) failures++;
 
             // Unicode regressions: names outside the BMP (surrogate pairs), unpaired
             // surrogates from broken registry values, and spaces inside paths.

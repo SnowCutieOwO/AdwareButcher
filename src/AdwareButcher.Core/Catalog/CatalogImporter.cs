@@ -26,6 +26,17 @@ public static class CatalogImporter
         "rogue", "unwanted", "pua", "adware", "malware", "流氓", "恶意", "推广", "捆绑",
     };
 
+    // Large platform vendors sign many unrelated, perfectly legitimate products with
+    // the same certificate. Storing "signed by Microsoft" or "publisher = Microsoft"
+    // as a catalog fingerprint makes every one of their components a false positive
+    // (OfficePLUS is the concrete case). Those entries are still matched by product
+    // name, install directory, folder name and executable name.
+    private static readonly HashSet<string> BroadPublisherNormalized = new(StringComparer.Ordinal)
+    {
+        "microsoft", "google", "apple", "adobe", "intel", "nvidia", "amd", "lenovo",
+        "dell", "hp", "hewlett packard", "realtek", "asus", "acer", "samsung", "oracle",
+    };
+
     /// <summary>Imports one reviewed report into the default catalog (CLI compatibility path).</summary>
     public static CatalogImportResult Import(string jsonPath, string? version = null)
     {
@@ -106,10 +117,13 @@ public static class CatalogImporter
                     TextNormalizer.NormalizeName(name), "exact", 70, "收集器：程序名")) fingerprints++;
 
             string publisher = GetString(item, "publisher");
+            string publisherNorm = TextNormalizer.NormalizePublisher(publisher);
+            bool broadPublisher = BroadPublisherNormalized.Contains(publisherNorm);
             if (!string.IsNullOrWhiteSpace(publisher) && !IsPlaceholderPublisher(publisher))
             {
-                if (catalog.AddFingerprint(softwareId, "publisher_norm",
-                        TextNormalizer.NormalizePublisher(publisher), "exact", 40, "收集器：厂商"))
+                if (!broadPublisher
+                    && catalog.AddFingerprint(softwareId, "publisher_norm",
+                        publisherNorm, "exact", 40, "收集器：厂商"))
                     fingerprints++;
             }
 
@@ -144,7 +158,8 @@ public static class CatalogImporter
             }
 
             string certThumbprint = GetString(item, "certThumbprint");
-            if (!string.IsNullOrWhiteSpace(certThumbprint)
+            if (!broadPublisher
+                && !string.IsNullOrWhiteSpace(certThumbprint)
                 && certThumbprint.Length >= 40
                 && catalog.AddFingerprint(softwareId, "cert_thumbprint", certThumbprint, "iexact", 85, "收集器：签名证书"))
                 fingerprints++;
