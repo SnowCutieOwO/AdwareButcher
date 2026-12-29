@@ -1,0 +1,30 @@
+{
+  "exportedAt": "2026-12-28T15:31:57.7919097+08:00",
+  "host": "雪芙WINK",
+  "catalogVersion": "2026.12.27.2",
+  "count": 1,
+  "items": [
+    {
+      "name": "InstantView 版本 10.1026.1105.1026",
+      "version": "10.1026.1105.1026",
+      "publisher": "武汉诺沃网络科技有限公司",
+      "source": "注册表",
+      "installPath": "C:\\Program Files (x86)\\InstantView",
+      "installPathPattern": "C:\\Program Files (x86)\\InstantView",
+      "mainExe": "C:\\Program Files (x86)\\InstantView\\instantview_service.exe",
+      "portable": false,
+      "matched": "",
+      "severity": 4,
+      "score": 0,
+      "decision": "None",
+      "label": "rogue",
+      "collectorVerdict": "未知",
+      "uninstallString": "\"C:\\Program Files (x86)\\InstantView\\unins000.exe\"",
+      "certThumbprint": "e517baed8eca68e5261f4d834eb0ff3dbf12f446",
+      "certSubject": "CN=武汉诺沃网络科技有限公司, O=武汉诺沃网络科技有限公司, L=武汉市, S=湖北省, C=CN",
+      "signed": true,
+      "signatureStatus": "Valid",
+      "tags": ["流氓软件","广告软件"]
+    }
+  ]
+}
